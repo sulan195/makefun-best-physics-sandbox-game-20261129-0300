@@ -34,7 +34,7 @@ export const CHALLENGE_BUDGETS = {
 // In-world mission markers (the pack's dashed-zone language): the goal made
 // visible inside the scene, not just described in the side card.
 export const CHALLENGE_ZONES = {
-  bridge: [{ kind: 'vline', x: 7, y0: 4.3, y1: 16, label: 'FINISH →' }],
+  bridge: [{ kind: 'vline', x: 7, y0: 4.3, y1: 8.2, label: 'FINISH →' }],
   tower: [{ kind: 'hline', y: 12, x0: -24, x1: 24, label: 'HEIGHT 12 — HOLD THE TOP ABOVE' }],
   domino: [{ kind: 'box', x0: -25.5, y0: 0, x1: 11, y1: 6.5, label: 'CHAIN ZONE' }],
   catapult: [{ kind: 'box', x0: 2.5, y0: 0, x1: 20, y1: 7, label: 'TARGET RANGE' }],
@@ -157,7 +157,7 @@ export function loadChallenge(game, name) {
   // ocean coast) instead of one shared set.
   game.backdropTheme = {
     bridge: 'highway', tower: 'dusk', domino: 'room', catapult: 'desert',
-    derby: 'junk', rocket: 'coast', free: 'dusk',
+    derby: 'junk', rocket: 'coast', free: 'junk',
   }[name] || 'dusk';
   game.challengeState = { started: false, done: false, stars: 0, elapsed: 0 };
   game.budget = CHALLENGE_BUDGETS[name] ?? Infinity;

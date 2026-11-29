@@ -158,6 +158,42 @@ function line(ctx, pts, color, w, dash) {
   ctx.setLineDash([]);
 }
 
+// Deterministic texture speckle clipped to a polygon. Hash-seeded, so the
+// pattern is identical on every frame (no shimmer) — this is how flat
+// fills become rock, asphalt, sediment and grime (user: "tekstur yang
+// beneran tekstur, jangan cuma flat", 03:16).
+function speckle(ctx, pts, n, seed, dark, light, rMax = 0.16) {
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  ctx.save();
+  ctx.beginPath();
+  pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+  ctx.closePath();
+  ctx.clip();
+  for (let i = 0; i < n; i++) {
+    const x = minX + hash(seed + i * 2) * (maxX - minX);
+    const y = minY + hash(seed + i * 2 + 1) * (maxY - minY);
+    circle(ctx, x, y, 0.05 + hash(seed + i * 7) * rMax, hash(seed + i * 3) < 0.62 ? dark : light);
+  }
+  ctx.restore();
+}
+
+function speckleRect(ctx, x, y, w, h, n, seed, dark, light, rMax = 0.16) {
+  speckle(ctx, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], n, seed, dark, light, rMax);
+}
+
+// One jagged crack: a short deterministic lightning-walk polyline.
+function crack(ctx, x, y, len, seed, color, w = 0.11, dir = 1) {
+  const pts = [[x, y]];
+  const steps = 4;
+  for (let k = 1; k <= steps; k++) {
+    pts.push([x + dir * (hash(seed + k * 7) - 0.5) * 0.9, y - (len / steps) * k]);
+  }
+  line(ctx, pts, color, w);
+}
+
 // Soft radial glow (hero elements, flashes) centred at a world point.
 function glow(ctx, x, y, r, color, alpha) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -277,8 +313,23 @@ function sceneCoast(ctx, view) {
     circle(ctx, bx, crestY(bx) + 0.35 + hash(i * 3) * 0.5, 0.16 + hash(i * 7) * 0.3, 'rgba(255,255,255,0.75)');
   }
   glow(ctx, 26, crestY(26), 10, 'rgba(120,220,255,1)', 0.30);
-  poly(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], '#03141f');
+  // Shimmer streaks inside the wave body — broken light under the face.
+  for (let i = 0; i < 26; i++) {
+    const bx = -48 + hash(i * 3 + 31) * 96;
+    const by = crestY(bx) - 1.4 - hash(i * 7 + 13) * 6;
+    if (by < 0.6) continue;
+    line(ctx, [[bx, by], [bx + 1.6 + hash(i) * 2.2, by]], 'rgba(190,235,255,0.10)', 0.16);
+  }
+  // The island: rock, not a black card — gradient, moonlit rim, speckle.
+  const ig = ctx.createLinearGradient(0, 3.4, 0, 0);
+  ig.addColorStop(0, '#0b2c40');
+  ig.addColorStop(1, '#03141f');
+  poly(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], ig);
+  line(ctx, [[36, 2.6], [44, 3.4]], 'rgba(190,230,255,0.35)', 0.14);
+  speckle(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], 16, 414, 'rgba(0,0,0,0.32)', 'rgba(160,220,255,0.20)', 0.12);
   groundBand(ctx, 0, '#04141d', 'rgba(140,220,255,0.55)');
+  // Sediment texture on the sea floor.
+  speckleRect(ctx, -52, -2.6, 104, 2.6, 70, 515, 'rgba(0,0,0,0.35)', 'rgba(150,210,240,0.13)', 0.13);
   for (let x = -30; x <= 30; x += 4) line(ctx, [[x, 0.07], [x + 2, 0.07]], 'rgba(255,180,80,0.55)', 0.13);
 }
 function sceneDesert(ctx, view) {
@@ -320,6 +371,29 @@ function sceneDesert(ctx, view) {
 }
 function sceneFoundry(ctx, view) {
   skyGrad(ctx, '#120b26', '#3d1c3e', '#a03c26', 42, -3);
+  // The back wall is RIVETED PLATES, not bare gradient: four big panels
+  // in varied dark plum, seams between them, rivets at the corners,
+  // soot blotches high up and grime speckle across the whole wall.
+  const plateCols = ['#241331', '#1f1029', '#251433', '#200f2b'];
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = plateCols[i];
+    ctx.fillRect(-38 + i * 19, 3, 19, 21);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  for (const sx of [-19, 0, 19]) ctx.fillRect(sx - 0.07, 3, 0.14, 21);
+  ctx.fillRect(-38, 23.9, 76, 0.14);
+  for (let i = 0; i < 4; i++) {
+    for (const [rx, ry] of [[-36.9 + i * 19, 4.1], [-20.1 + i * 19, 4.1], [-36.9 + i * 19, 22.9], [-20.1 + i * 19, 22.9]]) {
+      circle(ctx, rx, ry, 0.12, 'rgba(150,118,170,0.35)');
+    }
+  }
+  for (const [ex, ey, er] of [[-24, 19, 7], [4, 21, 8], [26, 18, 6]]) {
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, er, er * 0.45, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(5,2,8,0.13)';
+    ctx.fill();
+  }
+  speckleRect(ctx, -38, 3, 76, 21, 110, 616, 'rgba(0,0,0,0.28)', 'rgba(200,170,220,0.07)', 0.13);
   glow(ctx, -20, 4, 26, 'rgba(255,120,50,0.5)', 0.35);
   // Gantry silhouettes.
   ctx.fillStyle = '#0d0714';
@@ -426,6 +500,10 @@ function sceneFoundry(ctx, view) {
   ctx.globalAlpha = 0.16;
   for (let x = -32; x <= 32; x += 4) line(ctx, [[x, 0], [x, -3]], '#8a7ab8', 0.07);
   ctx.restore();
+  // Ash and slag texture on the foundry floor + two floor cracks.
+  speckleRect(ctx, -38, -3, 76, 3, 90, 717, 'rgba(0,0,0,0.40)', 'rgba(255,190,120,0.10)', 0.12);
+  crack(ctx, 12, 0.02, 1.6, 733, 'rgba(0,0,0,0.45)', 0.12);
+  crack(ctx, -18, 0.02, 1.3, 749, 'rgba(0,0,0,0.45)', 0.12, -1);
   // Drifting embers.
   for (let i = 0; i < 40; i++) {
     const ex = -34 + hash(i * 5 + 1) * 68;
@@ -437,50 +515,57 @@ function sceneFoundry(ctx, view) {
 function sceneHighway(ctx, view) {
   // THE DRY DIVIDE — the Span Trial rebuilt wholesale on the middle
   // reference the user pointed at (Rivet Weather, 02:53): the waterfall
-  // is GONE. A dusty DAY canyon instead: banded sky, a huge lined copper
+  // is GONE. A dusty DAY canyon instead: clean sky, a huge plain copper
   // sun, flat-topped mesas layered in atmospheric blues, and cliffs
-  // carved with dense strata whose tops carry the decks. Dry everywhere.
+  // whose tops carry the decks. Rock is textured — vertical gradients,
+  // shadow facets, speckle and cracks — not flat fills with lines
+  // (user, 03:15–03:16). Dry everywhere.
   const sky = ctx.createLinearGradient(0, 24, 0, -8);
   sky.addColorStop(0, '#54707f');
   sky.addColorStop(0.55, '#87a3ab');
   sky.addColorStop(1, '#c9b18e');
   ctx.fillStyle = sky;
   ctx.fillRect(-60, -12, 120, 40);
-  // (Sky banding removed on the user's verdict, 03:04 — full-width rules
-  // across the sky read as ruled paper. The ruled lines live on the sun,
-  // where the reference puts them; the strata live on the rock.)
-  // The sun: a flat copper disc, fine lines ruled across it, soft halo.
+  // (No ruled lines anywhere in this scene — sky banding removed 03:04,
+  // the sun's lines removed 03:15, both on the user's verdict: lines
+  // read as ruled paper. Texture now comes from gradient + speckle.)
+  // The sun: one plain flat copper disc, soft halo, NO lines.
   ctx.beginPath(); ctx.arc(19, 15.5, 6.4, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(232,134,90,0.25)'; ctx.lineWidth = 0.35; ctx.stroke();
   circle(ctx, 19, 15.5, 5.4, '#e8865a');
-  ctx.save();
-  ctx.beginPath(); ctx.arc(19, 15.5, 5.4, 0, Math.PI * 2); ctx.clip();
-  for (let i = 0; i < 12; i++) line(ctx, [[13.2, 11.1 + i * 0.78], [24.8, 11.1 + i * 0.78]], 'rgba(146,74,44,0.35)', 0.13);
-  ctx.restore();
-  // Mesas, far to near — each with its own strata lines.
-  const mesa = (pts, fill, strataYs) => {
-    poly(ctx, pts, fill);
-    line(ctx, [[pts[0][0], pts[0][1]], [pts[1][0], pts[1][1]]], 'rgba(240,225,190,0.28)', 0.16);
+  // Mesas, far to near — each a real rock mass now: a vertical value
+  // gradient (lit top, dark base), a shadow facet down one flank,
+  // strata banding, and speckle across the face.
+  const mesa = (pts, topCol, botCol, strataYs, seed) => {
+    const g = ctx.createLinearGradient(0, pts[0][1], 0, pts[2][1]);
+    g.addColorStop(0, topCol);
+    g.addColorStop(1, botCol);
+    poly(ctx, pts, g);
+    const mx = (pts[0][0] + pts[1][0]) / 2;
+    poly(ctx, [[mx + 2.5, pts[0][1]], [pts[1][0], pts[1][1]], [pts[2][0], pts[2][1]], [mx + 1.0, pts[3][1]]], 'rgba(13,26,36,0.15)');
+    line(ctx, [[pts[0][0], pts[0][1]], [pts[1][0], pts[1][1]]], 'rgba(240,225,190,0.30)', 0.16);
     for (const sy of strataYs) {
-      line(ctx, [[pts[0][0] + 1, sy], [pts[1][0] - 1, sy]], 'rgba(20,34,44,0.20)', 0.14);
+      line(ctx, [[pts[0][0] + 1, sy], [pts[1][0] - 1, sy]], 'rgba(20,34,44,0.18)', 0.14);
     }
+    speckle(ctx, pts, 26, seed, 'rgba(12,22,30,0.20)', 'rgba(238,228,200,0.13)');
   };
-  mesa([[-52, 8.6], [-26, 8.6], [-24, 3.4], [-50, 3.4]], '#7490a2', [7.2, 5.6]);
-  mesa([[20, 9.4], [48, 9.4], [46, 3.8], [22, 3.8]], '#7490a2', [8.0, 6.3]);
-  mesa([[-14, 7.4], [6, 7.4], [4.5, 2.8], [-12.5, 2.8]], '#5f8299', [6.1, 4.7]);
-  mesa([[-44, 6.2], [-20, 6.2], [-18.6, 1.6], [-42, 1.6]], '#527488', [5.0, 3.6, 2.4]);
-  mesa([[26, 6.6], [50, 6.6], [48.4, 1.8], [27.6, 1.8]], '#527488', [5.4, 3.9]);
+  mesa([[-52, 8.6], [-26, 8.6], [-24, 3.4], [-50, 3.4]], '#86a3b4', '#5c7a8c', [7.2, 5.6], 101);
+  mesa([[20, 9.4], [48, 9.4], [46, 3.8], [22, 3.8]], '#86a3b4', '#5c7a8c', [8.0, 6.3], 202);
+  mesa([[-14, 7.4], [6, 7.4], [4.5, 2.8], [-12.5, 2.8]], '#6f92a8', '#4a687e', [6.1, 4.7], 303);
+  mesa([[-44, 6.2], [-20, 6.2], [-18.6, 1.6], [-42, 1.6]], '#62869c', '#3e5a6c', [5.0, 3.6, 2.4], 404);
+  mesa([[26, 6.6], [50, 6.6], [48.4, 1.8], [27.6, 1.8]], '#62869c', '#3e5a6c', [5.4, 3.9], 505);
   // The gorge interior: shadowed rock walls between the cliffs, strata
   // spanning the full width — without this the sky's sandy gradient
   // bottom shows through as a bare trapezoid.
   const gg = ctx.createLinearGradient(0, 3.3, 0, -9);
-  gg.addColorStop(0, '#46617a');
-  gg.addColorStop(1, '#1d303f');
+  gg.addColorStop(0, '#3f5c74');
+  gg.addColorStop(1, '#141f29');
   ctx.beginPath();
   ctx.moveTo(-7, 3.3); ctx.lineTo(7, 3.3); ctx.lineTo(17, -9); ctx.lineTo(-17, -9);
   ctx.closePath();
   ctx.fillStyle = gg;
   ctx.fill();
+  speckle(ctx, [[-7, 3.3], [7, 3.3], [17, -9], [-17, -9]], 34, 909, 'rgba(8,14,20,0.26)', 'rgba(200,190,160,0.08)');
   for (const sy of [1.8, 0.2, -1.6, -3.4, -5.2]) {
     const hw3 = 7 + (3.3 - sy) * 0.81;
     line(ctx, [[-hw3, sy], [hw3, sy]], 'rgba(14,24,34,0.17)', 0.15);
@@ -490,11 +575,25 @@ function sceneHighway(ctx, view) {
   // face, clipped to the sloping inner edge.
   const cliff = (side) => {
     const x0 = side * 7, x1 = side * 44;
-    poly(ctx, [[x0, 3.3], [x1, 3.3], [x1, -9], [side * 16, -9], [side * 10.5, -2], [x0, 0.8]], '#3d5a6c');
+    const pts = [[x0, 3.3], [x1, 3.3], [x1, -9], [side * 16, -9], [side * 10.5, -2], [x0, 0.8]];
+    // Rock, not a flat card: vertical gradient (sunlit rim up top,
+    // shadowed base), a darker facet hugging the gorge-side slope,
+    // strata, speckle across the face, and cracks walking down it.
+    const cg = ctx.createLinearGradient(0, 3.3, 0, -9);
+    cg.addColorStop(0, '#4b6b80');
+    cg.addColorStop(0.55, '#38566a');
+    cg.addColorStop(1, '#243b4c');
+    poly(ctx, pts, cg);
+    poly(ctx, [[x0, 3.3], [x0 + side * 3.1, 3.3], [side * 13.2, -2.2], [side * 17.6, -9], [side * 16, -9], [side * 10.5, -2], [x0, 0.8]], 'rgba(10,20,28,0.22)');
     const innerX = (sy) => (sy >= 0.8 ? x0 : sy >= -2 ? x0 + side * (0.8 - sy) * 1.25 : side * (10.5 + ((-2 - sy) / 7) * 5.5));
     for (let i = 0; i < 9; i++) {
       const sy = 2.4 - i * 1.15;
-      line(ctx, [[innerX(sy) + side * 0.35, sy], [x1 - side * 0.6, sy]], `rgba(16,28,38,${0.30 - i * 0.016})`, 0.15);
+      line(ctx, [[innerX(sy) + side * 0.35, sy], [x1 - side * 0.6, sy]], `rgba(16,28,38,${0.26 - i * 0.014})`, 0.15);
+    }
+    speckle(ctx, pts, 52, side < 0 ? 707 : 808, 'rgba(10,19,27,0.24)', 'rgba(226,214,182,0.12)');
+    const seedB = side < 0 ? 1200 : 1500;
+    for (let i = 0; i < 3; i++) {
+      crack(ctx, side * (16 + i * 8.5 + hash(seedB + i) * 3), 2.3 - hash(seedB + i * 3) * 0.8, 2.6, seedB + i * 31, 'rgba(10,18,26,0.42)', 0.11, side);
     }
     line(ctx, [[x0, 0.8], [side * 10.5, -2], [side * 16, -9]], 'rgba(10,20,28,0.5)', 0.22);
     // A lighter cap band just under the deck — worn rock at the rim.
@@ -504,6 +603,8 @@ function sceneHighway(ctx, view) {
   // Boulders resting on the cliff tops (drawn before the deck bodies).
   poly(ctx, [[-34.5, 4.3], [-32.8, 5.15], [-31.2, 4.3]], '#33505f');
   poly(ctx, [[28.6, 4.3], [30.1, 5.0], [31.6, 4.3]], '#33505f');
+  speckle(ctx, [[-34.5, 4.3], [-32.8, 5.15], [-31.2, 4.3]], 6, 111, 'rgba(8,16,22,0.3)', 'rgba(220,208,175,0.16)', 0.09);
+  speckle(ctx, [[28.6, 4.3], [30.1, 5.0], [31.6, 4.3]], 6, 222, 'rgba(8,16,22,0.3)', 'rgba(220,208,175,0.16)', 0.09);
   // Gorge floor shadow + dust haze pooled at the bottom.
   const fg = ctx.createLinearGradient(0, -2, 0, -9);
   fg.addColorStop(0, 'rgba(24,38,48,0)');
@@ -634,6 +735,21 @@ function sceneJunk(ctx, view) {
   poly(ctx, [[-32.2, 2.2], [-29.4, 2.2], [-29.4, 4.2], [-32.2, 4.2]], '#05070d');
   for (let i = 0; i < 3; i++) circle(ctx, 31.5, 0.85 + i * 1.55, 0.85, '#05070d');
   groundBand(ctx, 0, '#0a0c12', 'rgba(160,200,255,0.35)');
+  // Asphalt, not a black slab: gravel speckle, oil stains, cracks,
+  // and scattered debris across the yard floor.
+  speckleRect(ctx, -38, -3, 76, 3, 130, 818, 'rgba(0,0,0,0.45)', 'rgba(190,210,235,0.10)', 0.13);
+  for (const [ex, ey, er] of [[-16, -1.1, 3.2], [7, -0.8, 2.4], [20, -1.6, 3.8]]) {
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, er, er * 0.32, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fill();
+  }
+  crack(ctx, -6, 0.02, 1.8, 833, 'rgba(0,0,0,0.5)', 0.12);
+  crack(ctx, 15, 0.02, 1.4, 849, 'rgba(0,0,0,0.5)', 0.12, -1);
+  ctx.fillStyle = 'rgba(150,170,200,0.20)';
+  for (let i = 0; i < 14; i++) {
+    ctx.fillRect(-36 + hash(i * 3 + 21) * 72, -2.6 + hash(i * 7 + 9) * 2.2, 0.3 + hash(i) * 0.5, 0.16);
+  }
   for (let x = -14; x <= 14; x += 4) line(ctx, [[x, 0.06], [x + 2, 0.06]], 'rgba(255,180,80,0.4)', 0.12);
   for (let i = 0; i < 22; i++) {
     const ex = -34 + hash(i * 5 + 1) * 68;
