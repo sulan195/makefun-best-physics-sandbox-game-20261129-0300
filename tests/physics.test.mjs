@@ -88,7 +88,7 @@ test('E7 motor car drives to the right', () => {
   assert.ok(chassis.x > -18, `car did not drive: x=${chassis.x.toFixed(1)}`);
 });
 
-test('E8 catapult launches the boulder forward', () => {
+test('E8 catapult launches the boulder forward — and the stock arm falls short', () => {
   const g = createGame({ seed: 1 });
   loadChallenge(g, 'catapult');
   for (let i = 0; i < 240; i++) stepWorld(g.world, 1 / 120); // let the boulder settle in the cup
@@ -96,7 +96,17 @@ test('E8 catapult launches the boulder forward', () => {
   g._catapultDrive = 1.4; // what pressing FIRE sets in main.js
   for (let i = 0; i < 600; i++) { driveCatapult(g, 1 / 120); stepWorld(g.world, 1 / 120); updateChallenge(g, 1 / 120); }
   const boulder = g.world.bodies.find((b) => b.group === 'catapult' && b.shape === 'circle');
-  assert.ok(boulder.x > 0, `boulder did not fly: x=${boulder.x.toFixed(1)}`);
+  // Balance contract (user playtest 30 Nov): the launch mechanism works —
+  // the boulder leaves the cup and flies well forward of it — but the
+  // UNMODIFIED rig's throw must fall short of the first target (x = 4).
+  // Judged at the first ground IMPACT (the game's own scoring measure):
+  // the round boulder rolls metres further after landing, and that roll
+  // must not count as throw distance. Throw power comes from the weight
+  // welded onto the arm, so stars require building.
+  assert.ok(g._catapultImpactX !== undefined, 'no impact recorded');
+  assert.ok(g._catapultImpactX > -8, `boulder did not fly: impact=${g._catapultImpactX.toFixed(1)}`);
+  assert.ok(g._catapultImpactX < 4, `stock arm reached the targets: impact=${g._catapultImpactX.toFixed(1)}`);
+  assert.ok(boulder, 'boulder missing');
 });
 
 test('E9 200 bodies, 600 steps: finishes fast and stays deterministic', () => {

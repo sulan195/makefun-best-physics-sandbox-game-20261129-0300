@@ -134,6 +134,9 @@ export function resetWorld(game) {
   game._derbyDebrisScore = 0;
   game._catapultScored = false;
   game._catapultDrive = 0;
+  game._catapultPower = undefined;
+  game._catapultImpactX = undefined;
+  game._catapultAirborne = false;
   game._bridgeBroken = 0;
   game._bellHomeX = undefined;
   game._bellHomeY = undefined;
@@ -232,15 +235,54 @@ export function driveCatapult(game, dt) {
   const w = game.world;
   const arm = w.bodies.find((b) => b.group === 'catapult' && b.shape === 'box' && b.w > 5);
   if (!arm) return;
-  arm.av = Math.max(arm.av - 26 * dt, -1.8);
-  if (arm.angle <= 1.95) {
+  // The drive turns the arm KINEMATICALLY (angle set directly, av matched).
+  // Sim evidence (30 Nov): with a heavy player assembly bolted on, the pin
+  // solver ate the motor's av entirely (av pinned at ≈0, arm never reached
+  // the release angle) — a loaded machine must still turn. The boulder's
+  // flight comes from the release impulse either way; the arm's rotation is
+  // the machine motion + release timing.
+  arm.angle -= 1.9 * dt;
+  arm.av = -1.9;
+  if (game._catapultPower === undefined) {
+    // Throw power is gauged from the load at the moment FIRE is pressed:
+    // the total mass of PLAYER bodies jointed into the arm assembly (the
+    // preset rig itself doesn't count). Bolted-on weight is something this
+    // engine transmits honestly — welded length is not (soft pin pairs
+    // rotate under load, verified by sim). Bare arm = weak lob, short of
+    // the range; every girder bolted on throws harder.
+    const byId = new Map(w.bodies.map((b) => [b.id, b]));
+    const adj = new Map();
+    for (const j of w.joints) {
+      if (!adj.has(j.a)) adj.set(j.a, []);
+      if (!adj.has(j.b)) adj.set(j.b, []);
+      adj.get(j.a).push(j.b);
+      adj.get(j.b).push(j.a);
+    }
+    const seen = new Set([arm.id]);
+    const stack = [arm];
+    let addedMass = 0;
+    while (stack.length) {
+      const b = stack.pop();
+      if (b.group === 'player' && b.invMass > 0) addedMass += 1 / b.invMass;
+      for (const nid of adj.get(b.id) || []) {
+        const nb = byId.get(nid);
+        if (nb && !seen.has(nid) && !nb.fixed && nb.group !== 'level') { seen.add(nid); stack.push(nb); }
+      }
+    }
+    game._catapultPower = Math.max(9, Math.min(27, 10.5 + addedMass * 0.55));
+  }
+  if (arm.angle <= 1.80) {
     const boulder = w.bodies.find((b) => b.group === 'catapult' && b.shape === 'circle');
     const ji = w.joints.findIndex((j) => boulder && (j.a === boulder.id || j.b === boulder.id));
     if (boulder && ji >= 0) {
       w.joints.splice(ji, 1);
-      const dir = arm.angle - 1.76;
-      boulder.vx = 23 * Math.cos(dir);
-      boulder.vy = 23 * Math.sin(dir);
+      const v = game._catapultPower;
+      // Launch tangent ≈20° above horizontal: a flatter release (the old
+      // arm.angle − 1.76 ≈ 2°) dropped the boulder almost vertically onto
+      // the first target, dumping all its momentum into the ground.
+      const dir = arm.angle - 1.45;
+      boulder.vx = v * Math.cos(dir);
+      boulder.vy = v * Math.sin(dir);
       game._catapultDrive = 0;
     }
   }
@@ -329,7 +371,7 @@ export function spawnPreset(game, name) {
     addBody(w, { shape: 'box', x: 2.4, y: 4.9, w: 0.5, h: 1.1, material: 'glass', fixed: true, group: 'level' });
     const core = addBody(w, {
       shape: 'box', x: 0, y: 6.3, w: 1.3, h: 3.8, material: 'steel', group: 'rocket',
-      userData: { thruster: { power: 95, until: -1 } },
+      userData: { thruster: { power: 48, until: -1 } },
     });
     const nose = addBody(w, { shape: 'box', x: 0, y: 8.75, w: 1.0, h: 1.0, angle: Math.PI / 4, material: 'steel', group: 'rocket' });
     const finL = addBody(w, { shape: 'box', x: -1.0, y: 5.2, w: 0.5, h: 1.5, angle: 0.3, material: 'wood', group: 'rocket' });

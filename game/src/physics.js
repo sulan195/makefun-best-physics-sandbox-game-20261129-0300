@@ -789,7 +789,7 @@ export function stepWorld(world, dt) {
         let fx = g.x + world.wind * 0.4;
         let fy = g.y;
         if (b.material === 'balloon') {
-          fy = -g.y * 1.6 + g.y * 0.2;
+          fy = -g.y * 2.5 + g.y * 0.2;
           fx += world.wind * 1.2;
         }
         const vx0 = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, b.vx));
@@ -823,7 +823,7 @@ export function stepWorld(world, dt) {
       let fy = g.y;
       if (b.material === 'balloon') {
         // Buoyancy: rises against gravity, plus a gentle wind drift.
-        fy = -g.y * 1.6 + g.y * 0.2;
+        fy = -g.y * 2.5 + g.y * 0.2;
         fx += world.wind * 1.2;
       }
       if (b.userData?.thruster && world.time < (b.userData.thruster.until ?? 0)) {

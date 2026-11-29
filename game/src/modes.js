@@ -6,7 +6,7 @@ export const CHALLENGES = [
   { id: 'bridge', name: 'Bridge Challenge', goal: 'Span the 14-unit gap, then drive the truck across. 3 stars if nothing breaks.', howto: 'How: click Beam/Girder, then click across the gap to place it. Drag between parts to weld a truss, then ▶ Drive the Truck.' },
   { id: 'tower', name: 'Tower Challenge', goal: 'Build a player tower whose top stays above height 12 for 10 seconds.', howto: 'How: stack Beams & Plates upward — wide base, cross-braces. Keep the top above the HEIGHT 12 line for 10 s.' },
   { id: 'domino', name: 'Domino Run', goal: 'Tip the lever: chain all 12 dominoes, blow the TNT, ring the bell.', howto: 'How: press ▶ Tip the Lever and watch the chain — or drop a Ball on the first domino yourself.' },
-  { id: 'catapult', name: 'Catapult Range', goal: 'Launch the boulder and smash the glass targets. Further = more points.', howto: 'How: the catapult is pre-built on the left — press 🎯 FIRE. Rebuild the arm longer/heavier for more range.' },
+  { id: 'catapult', name: 'Catapult Range', goal: 'Launch the boulder and smash the glass targets. Further = more points.', howto: 'How: press 🎯 FIRE. The arm throws harder the more weight is welded to it — bolt Girders and heavy parts onto the arm. The bare arm falls short.' },
   { id: 'derby', name: 'Destruction Derby', goal: 'Twelve balls drop into the arena. Score debris for 20 seconds.', howto: 'How: build a crate fort inside the arena first, then ▶ Start the Derby. Debris from YOUR fort scores during the 20-second round.' },
   { id: 'rocket', name: 'Rocket Run', goal: 'Press LAUNCH to light the thruster. Fly past altitude 18 for a star — 34 takes all three.', howto: 'How: press 🚀 LAUNCH. Weld Balloons to the rocket before launch to fly higher.' },
   { id: 'free', name: 'Free Play', goal: 'Build anything, break everything. Score comes from debris.', howto: 'How: pick a part, click to place it. Drag between two parts to weld a joint. W = wrecking ball, B = bomb.' },
@@ -165,13 +165,28 @@ export function updateChallenge(game, dt) {
       // scored a boulder that merely rolled off the arm and settled — after 2 s
       // ANY landed boulder "launched". A 30 s elapsed fallback still resolves a
       // stuck challenge, but pays only for smashed targets, never distance.
-      const traveled = boulder && boulder.x > 0;
+      // Distance is measured at the boulder's first ground IMPACT, not at
+      // its final resting place — a round boulder rolls a long way after a
+      // short lob, and the old settle-position scoring paid full distance
+      // for that roll (stock rig "threw" 32 units on a 13-speed lob).
+      if (boulder && game._catapultImpactX === undefined) {
+        // Post-step states jump from (y 0.93, vy −17) to (y 0.70, vy ≈ 0)
+        // in a single step — a vy-threshold check never fires. Detect the
+        // airborne → ground-contact transition instead.
+        if (boulder.y > 3) game._catapultAirborne = true;
+        else if (game._catapultAirborne && boulder.y <= 0.85) game._catapultImpactX = boulder.x;
+      }
+      const traveled = boulder && (game._catapultImpactX !== undefined ? game._catapultImpactX > 0 : boulder.x > 0);
       if (boulder && boulder.y < 1.2 && boulder.vy <= 0.5 && (traveled || smashed > 0 || cs.elapsed > 30)) {
-        const dist = traveled ? Math.max(0, Math.round(boulder.x + 24)) : 0;
+        const dist = traveled ? Math.max(0, Math.round((game._catapultImpactX ?? boulder.x) + 24)) : 0;
         const points = dist * 10 + smashed * 150;
-        addScore(game, points, boulder.x, boulder.y + 2, `+${points} LAUNCH`);
         game._catapultScored = true;
-        finishChallenge(game, points >= 500 ? 3 : points >= 300 ? 2 : 1);
+        if (points >= 150) {
+          addScore(game, points, boulder.x, boulder.y + 2, `+${points} LAUNCH`);
+          finishChallenge(game, points >= 500 ? 3 : points >= 300 ? 2 : 1);
+        } else {
+          cs.done = true; // fell short of the range — lengthen the arm and retry
+        }
       }
     }
     return;
@@ -199,6 +214,12 @@ export function updateChallenge(game, dt) {
 
   if (game.challenge === 'rocket') {
     const core = game.rocket && world.bodies.find((b) => b.id === game.rocket.coreId);
+    // A wrecked core (a lopsided build can tear the stack apart) ends the
+    // attempt — without this guard the challenge soft-locked forever,
+    // because every resolution path below requires a living core. Dead
+    // bodies are removed from world.bodies, so a missing core is the
+    // usual form of this case.
+    if (cs.started && game.rocket && (!core || core.dead) && !cs.done) { cs.done = true; return; }
     if (cs.started && core && !game._rocketLaunched) {
       // GO lights the thruster for one 2.4 s burn.
       core.userData.thruster.until = world.time + 2.4;
