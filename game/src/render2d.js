@@ -237,17 +237,30 @@ function sceneCoast(ctx, view) {
   const crestY = (x) => { const t = (x + 52) / 104; return -2 + Math.pow(t, 2.1) * 30 + Math.sin(t * 5.2) * 0.9; };
   const crest = [];
   for (let x = -52; x <= 52; x += 4) crest.push([x, crestY(x)]);
-  const wall = [...crest];
-  for (let i = crest.length - 1; i >= 0; i--) wall.push([crest[i][0] - 3.5, crest[i][1] - 5.5]);
-  const wg = ctx.createLinearGradient(0, 26, 0, -4);
-  wg.addColorStop(0, 'rgba(70,175,205,0.40)');
-  wg.addColorStop(1, 'rgba(16,80,110,0.30)');
-  poly(ctx, wall, wg);
-  for (let i = 0; i < 130; i++) {
+  // The water BODY: filled from the crest all the way down to the floor —
+  // a wave is a body of water, not a ribbon (the first v3 pass drew only a
+  // thin band under the crest and it read as a slide).
+  const bodyPoly = [...crest, [52, 0], [-52, 0]];
+  const wg = ctx.createLinearGradient(0, 26, 0, 0);
+  wg.addColorStop(0, 'rgba(80,185,215,0.46)');
+  wg.addColorStop(1, 'rgba(14,70,100,0.24)');
+  poly(ctx, bodyPoly, wg);
+  // A luminous heart high in the wave's shoulder — the volume cue.
+  glow(ctx, 30, 15, 13, 'rgba(130,225,255,1)', 0.20);
+  // A brighter band riding just under the crest — the wave's lit face.
+  const band = [...crest];
+  for (let i = crest.length - 1; i >= 0; i--) band.push([crest[i][0] - 3.5, crest[i][1] - 5.5]);
+  poly(ctx, band, 'rgba(130,215,245,0.16)');
+  for (let i = 0; i < 170; i++) {
     const bx = -50 + hash(i * 3 + 5) * 100;
-    const by = crestY(bx) - 0.6 - hash(i * 7 + 2) * 8.5;
-    if (by < 0.3) continue;
+    const by = 0.3 + hash(i * 7 + 2) * Math.max(0.5, crestY(bx) - 0.9);
     circle(ctx, bx, by + Math.sin(view.pulse * 1.3 + i * 1.7) * 0.25, 0.13 + hash(i * 11) * 0.38, `rgba(230,250,255,${0.16 + hash(i * 17) * 0.45})`);
+  }
+  // Foam churn at the wave's base, where it meets the floor.
+  for (let i = 0; i < 36; i++) {
+    const bx = -34 + hash(i * 13 + 4) * 58;
+    const by = 0.35 + hash(i * 7 + 9) * 1.5;
+    circle(ctx, bx, by, 0.2 + hash(i * 5) * 0.42, `rgba(255,255,255,${0.35 + hash(i * 11) * 0.4})`);
   }
   line(ctx, crest, 'rgba(216,246,255,0.95)', 0.42);
   line(ctx, crest.map(([x, y]) => [x - 0.8, y - 1.1]), 'rgba(160,225,250,0.4)', 0.22);
@@ -843,6 +856,9 @@ function drawBody(view, body) {
   }
   if (bp) return;
   if (body.group === 'level') {
+    // Ground slabs sit IN the dark stages: wash them down so they read as
+    // decks of the scene, not bright roads laid over it.
+    if (body.y + body.h / 2 <= 0.25) poly(ctx, corners, 'rgba(5,9,16,0.42)');
     // Architecture dressing: a lit top edge, a shaded base and panel seams
     // on long slabs, so big level blocks read as built structures rather
     // than single flat colour fields.
