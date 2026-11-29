@@ -61,24 +61,31 @@ export function createApp(opts = {}) {
     return { x: (s.x / canvas.width) * rect.width, y: (s.y / canvas.height) * rect.height };
   }
 
-  // Undo (build edits only): a full snapshot of the world's bodies/joints,
-  // the id counters and the build spend, captured BEFORE a place/delete/joint
-  // and committed only when the edit actually lands. Undo restores the whole
-  // snapshot, so auto-welds, refunds and joint ids come back exactly as they
-  // were. Physics chaos is never rewound — bombs, quakes, GO runs and the
-  // wrecking ball are not undoable, only construction is. The stack clears
-  // whenever a mode (re)loads (see spawnStarter).
+  // Undo (build edits only): ONE structuredClone of the whole coupled state —
+  // bodies, joints, debris, the world clock, the build spend, the truck/rocket
+  // references and the challenge progress — captured BEFORE a place/delete/
+  // joint and committed only when the edit actually lands (Carbon review,
+  // 30 Nov: a partial snapshot boundary is what corrupts vehicles and
+  // challenges; the coupled state must travel together). The id counters are
+  // deliberately NOT in the snapshot: they stay monotonic, so a part placed
+  // after an undo never reuses the id of a part that was undone away, while
+  // restored bodies/joints keep their snapshot ids. Queued world events are
+  // cleared on restore; the solver keeps no cross-step caches to flush (its
+  // Maps are per-step locals). The stack clears whenever a mode (re)loads
+  // (see spawnStarter), so a snapshot never spans two trials.
   function captureUndo() {
     try {
       const w = game.world;
-      return {
-        bodies: structuredClone(w.bodies),
-        joints: structuredClone(w.joints),
-        nextBodyId: w._nextBodyId,
-        nextJointId: w._nextJointId,
-        spent: game.spent ?? 0,
+      return structuredClone({
+        bodies: w.bodies,
+        joints: w.joints,
         debris: w.debris ?? 0,
-      };
+        time: w.time,
+        spent: game.spent ?? 0,
+        truck: game.truck ?? null,
+        rocket: game.rocket ?? null,
+        challenge: game.challengeState ?? null,
+      });
     } catch { return null; }
   }
   function commitUndo(snap) {
@@ -92,13 +99,13 @@ export function createApp(opts = {}) {
     const w = game.world;
     w.bodies = snap.bodies;
     w.joints = snap.joints;
-    // The id counters are NOT rewound (Carbon review, 30 Nov): they stay
-    // monotonic, so a part placed after an undo can never reuse the id of
-    // the part that was undone away — nothing outside the snapshot can ever
-    // alias the two. Restored bodies/joints keep their snapshot ids.
     w.debris = snap.debris;
+    w.time = snap.time;
     w.events.length = 0;
     game.spent = snap.spent;
+    if (snap.truck) game.truck = snap.truck;
+    if (snap.rocket) game.rocket = snap.rocket;
+    if (snap.challenge) game.challengeState = snap.challenge;
     audio.play('pop');
     showToast(game, 'Undone.');
   }
