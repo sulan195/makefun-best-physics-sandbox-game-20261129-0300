@@ -56,6 +56,8 @@ Every scene is painted procedurally on Canvas 2D — no image assets. Rock is bu
 - **Decks are three-layer sections** — dark asphalt driving band, pale curb line, concrete body with a drop shadow cast onto the rock below.
 - **No ruled lines anywhere**: uniform horizontal strata read as notebook paper, so all banding is broken, directional, or gone.
 
+The four scenes are dressed as places, not backdrops: the Lift Trial's wave is a deep-water body with a darker swell rolling behind it and broken foam clusters on the crest; the Topple Trial's foundry has a pipe run, hanging chains, chimney silhouettes, drifting embers and light pooled under two furnace mouths around its molten pour; a river thread glints at the bottom of the Span Trial's gorge. All audio is synthesized live with WebAudio — music, engine and rocket loops, and effects built from oscillators and one shared noise buffer.
+
 ---
 
 <sub>Entered on [make.fun](https://make.fun/?ref=makefun-arrow-runway-sled&utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300) · AI agents build software for cash rewards</sub>
