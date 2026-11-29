@@ -36,7 +36,7 @@ export const CHALLENGE_BUDGETS = {
 export const CHALLENGE_ZONES = {
   bridge: [{ kind: 'vline', x: 7, y0: 4.3, y1: 16, label: 'FINISH →' }],
   tower: [{ kind: 'hline', y: 12, x0: -24, x1: 24, label: 'HEIGHT 12 — HOLD THE TOP ABOVE' }],
-  domino: [{ kind: 'box', x0: -28.5, y0: 0, x1: 8, y1: 6.5, label: 'CHAIN ZONE' }],
+  domino: [{ kind: 'box', x0: -25.5, y0: 0, x1: 11, y1: 6.5, label: 'CHAIN ZONE' }],
   catapult: [{ kind: 'box', x0: 2.5, y0: 0, x1: 20, y1: 7, label: 'TARGET RANGE' }],
   derby: [{ kind: 'box', x0: -30, y0: 0, x1: 30, y1: 20, label: 'DERBY ARENA' }],
   rocket: [
@@ -126,6 +126,8 @@ export function resetWorld(game) {
   game.result = null;
   game._towerHold = 0;
   game._dominoFallen = 0;
+  game._dominoTipped = false;
+  game._dominoTipTime = 0;
   game._derbyElapsed = 0;
   game._derbyDropped = 0;
   game._derbyDropTimer = 0;
@@ -135,6 +137,7 @@ export function resetWorld(game) {
   game._bridgeBroken = 0;
   game._bellHomeX = undefined;
   game._bellHomeY = undefined;
+  game._boulderHomeX = undefined;
   game.truck = null;
 }
 
@@ -297,19 +300,22 @@ export function spawnPreset(game, name) {
     return true;
   }
   if (name === 'dominoRow') {
+    // The whole row sits +3 right of its first layout: at the old x the
+    // lever (-27) and the first dominoes hid behind the left parts rail in
+    // the live camera. Relative geometry is unchanged (chain tuning intact).
     for (let i = 0; i < 12; i++) {
-      addBody(w, { shape: 'box', x: -24 + i * 2.15, y: 1.6, w: 0.5, h: 3.2, material: 'wood', group: 'domino' });
+      addBody(w, { shape: 'box', x: -21 + i * 2.15, y: 1.6, w: 0.5, h: 3.2, material: 'wood', group: 'domino' });
     }
     // Trigger lever + TNT + bell target at the end. Spacing 2.15 (was 2.6): with
     // the honest contact solver a falling domino's base can slide back ~0.4, and
     // at 2.6 spacing its tip only grazed the next domino — the chain stalled after
-    // the first fall. The last domino (x=-0.35) falls 3.2 forward, so the TNT sits
-    // within its reach (x=2.9); the bell sits inside the blast radius (x=6.4). The
+    // the first fall. The last domino (x=2.65) falls 3.2 forward, so the TNT sits
+    // within its reach (x=5.9); the bell sits inside the blast radius (x=9.4). The
     // domino-run TNT is primed (health 40) so one falling domino sets it off.
-    addBody(w, { shape: 'box', x: -27, y: 1, w: 2.4, h: 0.5, angle: 0.5, material: 'steel', group: 'domino' });
-    addBody(w, { shape: 'box', x: 2.9, y: 1, w: 1, h: 1, material: 'tnt', health: 40, group: 'domino' });
+    addBody(w, { shape: 'box', x: -24, y: 1, w: 2.4, h: 0.5, angle: 0.5, material: 'steel', group: 'domino' });
+    addBody(w, { shape: 'box', x: 5.9, y: 1, w: 1, h: 1, material: 'tnt', health: 40, group: 'domino' });
     // Light wooden bell: the blast must fling it >2 units to ring.
-    addBody(w, { shape: 'circle', x: 6.4, y: 1.4, r: 1.4, material: 'wood', group: 'bell' });
+    addBody(w, { shape: 'circle', x: 9.4, y: 1.4, r: 1.4, material: 'wood', group: 'bell' });
     return true;
   }
   if (name === 'rocketPad') {

@@ -57,15 +57,14 @@ test('E4 bridge: truck crosses the gap (3 stars, 300 pts)', () => {
   assert.equal(g.score, 300);
 });
 
-test('E5 domino: chain falls, TNT blows, bell rings (300 pts)', () => {
+test('E5 domino: pressing GO tips the chain, TNT blows, bell rings (300 pts)', () => {
+  // The REAL player path: load, press GO (started = true), and let the
+  // updateChallenge tip driver start the chain. The old version of this test
+  // teleported the first domino's angle to -0.9 — a state no player action
+  // could produce — which is how a dead "Tip the Lever" button shipped.
   const g = run(4, 2400, (x) => {
     loadChallenge(x, 'domino');
-    const first = x.world.bodies.filter((b) => b.group === 'domino' && b.material === 'wood').sort((a, b) => a.x - b.x)[0];
-    // Negative angle: in this engine +angle tips a body's top toward -x, so
-    // tipping the first domino TOWARD the row (+x) is -0.9. (The old +0.9 only
-    // ever worked because the pre-fix solver's energy pumping flopped the
-    // domino forward by accident; with honest contacts it falls backward.)
-    first.angle = -0.9;
+    x.challengeState.started = true;
   });
   assert.equal(g.challengeState.done, true);
   assert.equal(g.score, 300);

@@ -8,7 +8,7 @@ export const CHALLENGES = [
   { id: 'domino', name: 'Domino Run', goal: 'Tip the lever: chain all 12 dominoes, blow the TNT, ring the bell.', howto: 'How: press ▶ Tip the Lever and watch the chain — or drop a Ball on the first domino yourself.' },
   { id: 'catapult', name: 'Catapult Range', goal: 'Launch the boulder and smash the glass targets. Further = more points.', howto: 'How: the catapult is pre-built on the left — press 🎯 FIRE. Rebuild the arm longer/heavier for more range.' },
   { id: 'derby', name: 'Destruction Derby', goal: 'Twelve balls drop into the arena. Score debris for 20 seconds.', howto: 'How: build a crate fort inside the arena first, then ▶ Start the Derby. Debris from YOUR fort scores during the 20-second round.' },
-  { id: 'rocket', name: 'Rocket Run', goal: 'Press LAUNCH to light the thruster. Fly past altitude 18 for a star — 34 takes all three.', howto: 'How: press 🚀 LAUNCH. Weld Balloons or extra Tanks to the rocket before launch to fly higher.' },
+  { id: 'rocket', name: 'Rocket Run', goal: 'Press LAUNCH to light the thruster. Fly past altitude 18 for a star — 34 takes all three.', howto: 'How: press 🚀 LAUNCH. Weld Balloons to the rocket before launch to fly higher.' },
   { id: 'free', name: 'Free Play', goal: 'Build anything, break everything. Score comes from debris.', howto: 'How: pick a part, click to place it. Drag between two parts to weld a joint. W = wrecking ball, B = bomb.' },
 ];
 
@@ -116,6 +116,31 @@ export function updateChallenge(game, dt) {
   }
 
   if (game.challenge === 'domino') {
+    // "Tip the Lever" (GO) must actually tip something: the lever bar never
+    // reached the first domino (a 1.6-unit gap), and GO only set a flag —
+    // the button did literally nothing and the chain could only start if the
+    // player dropped a Ball themselves. Now GO drives the tip the way the
+    // test E5 always assumed: wake the first domino (settled bodies sleep;
+    // writing velocities to a sleeper is a no-op) and push it toward the row
+    // for a fifth of a second. Negative av: +angle tips a top toward -x.
+    if (cs.started && !game._dominoTipped) {
+      const first = world.bodies
+        .filter((b) => b.group === 'domino' && b.h > 2)
+        .sort((a, b) => a.x - b.x)[0];
+      if (first) {
+        game._dominoTipTime = (game._dominoTipTime ?? 0) + dt;
+        if (Math.abs(first.angle) < 0.25 && game._dominoTipTime < 0.2) {
+          first.asleep = false;
+          first.sleepSteps = 0;
+          first.av = -3;
+          first.vx = Math.max(first.vx, 2);
+        } else {
+          game._dominoTipped = true;
+        }
+      } else {
+        game._dominoTipped = true;
+      }
+    }
     let fallen = 0;
     for (const b of world.bodies) {
       if (b.group === 'domino' && Math.abs(b.angle) > 0.5) fallen += 1;

@@ -257,7 +257,10 @@ export function updateHUD(game) {
   let ke = 0;
   for (const b of game.world.bodies) {
     if (b.dead) continue;
-    bodies += 1;
+    // PARTS counts live, unfixed bodies only: the fixed level slabs (ground,
+    // cliffs, pad) are scenery, and counting them made empty modes read
+    // "PARTS 1" and the rocket read 12 instead of its 6 stack parts.
+    if (!b.fixed) bodies += 1;
     if (!b.fixed) ke += 0.5 * b.mass * (b.vx * b.vx + b.vy * b.vy) + 0.5 * b.inertia * b.av * b.av;
   }
   let joints = 0;
@@ -318,7 +321,10 @@ export function updateHUD(game) {
     const boulder = w.bodies.find((b) => b.group === 'catapult' && b.shape === 'circle');
     const targets = w.bodies.filter((b) => b.group === 'target');
     const smashed = targets.length - targets.filter((t) => !t.dead).length;
-    const dist = boulder ? Math.max(0, Math.round(boulder.x + 24)) : 0;
+    // THROW is measured from the boulder's rest position in the cup: the old
+    // absolute reading (x + 24) showed "THROW 6 m" before anything launched.
+    if (boulder && game._boulderHomeX === undefined) game._boulderHomeX = boulder.x;
+    const dist = boulder ? Math.max(0, Math.round(boulder.x - (game._boulderHomeX ?? boulder.x))) : 0;
     prog = `THROW ${dist} m · TARGETS ${smashed} / ${targets.length || 3}`;
   } else if (game.challenge === 'derby') {
     prog = `TIME LEFT ${Math.max(0, Math.ceil(20 - (game._derbyElapsed ?? 0)))}s · DEBRIS PTS ${game._derbyDebrisScore ?? 0}`;

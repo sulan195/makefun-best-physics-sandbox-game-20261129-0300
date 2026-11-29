@@ -1306,7 +1306,9 @@ function buildZoneGroup(zones) {
     } else if (z.kind === 'box') {
       addLine([[z.x0, z.y0], [z.x1, z.y0], [z.x1, z.y1], [z.x0, z.y1], [z.x0, z.y0]]);
       const spr = makeZoneLabel(z.label);
-      spr.position.set(z.x0 + spr.scale.x / 2 + 0.3, z.y1 - 0.85, Z);
+      // Keep the label clear of the left parts rail: wide zones starting at
+      // x=-30 (derby ARENA) had their label's first letters behind the rail.
+      spr.position.set(Math.max(z.x0 + spr.scale.x / 2 + 0.3, -23.5), z.y1 - 0.85, Z);
       grp.add(spr);
     }
   }
@@ -1379,9 +1381,14 @@ function syncJoints(view, game) {
     const strain = j.kind === 'pin'
       ? Math.min(1, len / 1.1)
       : Math.min(1, Math.abs(len - rest) / Math.max(0.6, rest * 0.55));
-    if (strain > (game._maxJointStrain ?? 0)) game._maxJointStrain = strain;
+    // Weld-grade pins (stiffness >= 6000: rocket stack, catapult lip and
+    // retaining pin, rotor axle) are structural, not stress members — their
+    // solver separation is constant and read as a permanent false 100%
+    // PEAK STRESS at rest. They neither feed the gauge nor heat up.
+    const weld = j.kind === 'pin' && (j.stiffness ?? 0) >= 6000;
+    if (!weld && strain > (game._maxJointStrain ?? 0)) game._maxJointStrain = strain;
     if (entry) {
-      const heat = Math.max(0, (strain - 0.18) / 0.82);
+      const heat = weld ? 0 : Math.max(0, (strain - 0.18) / 0.82);
       entry.line.material.color.copy(entry.baseColor).lerp(STRESS_HOT, heat * heat);
     }
     const nx = -dy / len;
