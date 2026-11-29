@@ -61,7 +61,11 @@ test('E5 domino: chain falls, TNT blows, bell rings (300 pts)', () => {
   const g = run(4, 2400, (x) => {
     loadChallenge(x, 'domino');
     const first = x.world.bodies.filter((b) => b.group === 'domino' && b.material === 'wood').sort((a, b) => a.x - b.x)[0];
-    first.angle = 0.9;
+    // Negative angle: in this engine +angle tips a body's top toward -x, so
+    // tipping the first domino TOWARD the row (+x) is -0.9. (The old +0.9 only
+    // ever worked because the pre-fix solver's energy pumping flopped the
+    // domino forward by accident; with honest contacts it falls backward.)
+    first.angle = -0.9;
   });
   assert.equal(g.challengeState.done, true);
   assert.equal(g.score, 300);

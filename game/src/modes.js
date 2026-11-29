@@ -49,15 +49,24 @@ export function updateChallenge(game, dt) {
   const world = game.world;
 
   // Debris scoring in free play and derby: every broken player/level part is worth points.
-  for (const ev of world.events) {
+  // Events are consumed via a watermark, not re-scanned from zero: a caller that
+  // invokes updateChallenge twice before draining world.events (e.g. per-substep
+  // loops) must not score the same break twice. main.js drains the array every
+  // step; the watermark resets whenever the array has shrunk below it.
+  let seen = world._eventsSeen ?? 0;
+  if (seen > world.events.length) seen = 0;
+  for (let i = seen; i < world.events.length; i++) {
+    const ev = world.events[i];
     if (ev.type === 'break') {
       if (game.challenge === 'free' || game.challenge === 'derby') {
         addScore(game, 10, ev.x, ev.y, '+10 DEBRIS');
+        if (game.challenge === 'derby') game._derbyDebrisScore = (game._derbyDebrisScore ?? 0) + 10;
       }
       if (game.challenge === 'bridge') game._bridgeBroken += 1;
     }
     if (ev.type === 'explode' && game.challenge === 'bridge') game._bridgeBroken += 1;
   }
+  world._eventsSeen = world.events.length;
 
   if (game.challenge === 'bridge') {
     if (cs.started && !cs.done && game.truck) {
@@ -111,8 +120,14 @@ export function updateChallenge(game, dt) {
       const boulder = world.bodies.find((b) => b.group === 'catapult' && b.shape === 'circle');
       const targets = world.bodies.filter((b) => b.group === 'target');
       const smashed = 3 - targets.filter((t) => !t.dead).length;
-      if (boulder && boulder.y < 1.2 && boulder.vy <= 0.5 && (boulder.x > -18 || world.time > 2)) {
-        const dist = Math.max(0, Math.round(boulder.x + 24));
+      // Score only a boulder that genuinely flew: it crossed the fulcrum line
+      // (x > 0) or smashed a target. The old guard's `world.time > 2` fallback
+      // scored a boulder that merely rolled off the arm and settled — after 2 s
+      // ANY landed boulder "launched". A 30 s elapsed fallback still resolves a
+      // stuck challenge, but pays only for smashed targets, never distance.
+      const traveled = boulder && boulder.x > 0;
+      if (boulder && boulder.y < 1.2 && boulder.vy <= 0.5 && (traveled || smashed > 0 || cs.elapsed > 30)) {
+        const dist = traveled ? Math.max(0, Math.round(boulder.x + 24)) : 0;
         const points = dist * 10 + smashed * 150;
         addScore(game, points, boulder.x, boulder.y + 2, `+${points} LAUNCH`);
         game._catapultScored = true;
@@ -143,6 +158,9 @@ export function checkFeats(game) {
   if (game.challenge === 'tower' && game.challengeState?.done) grant('tower10');
   if (game.challenge === 'bridge' && game.stars.bridge === 3) grant('bridgeMaster');
   if (game.world.events.some((e) => e.type === 'explode' && e.chain)) grant('chain10');
-  if (game.challenge === 'derby' && game.score >= 100) grant('derby100');
+  // Derby100 counts DEBRIS points only: finishChallenge adds a stars*100 bonus
+  // to game.score, which used to unlock this feat at the 20 s finish even with
+  // zero debris scored.
+  if (game.challenge === 'derby' && (game._derbyDebrisScore ?? 0) >= 100) grant('derby100');
   return unlocked;
 }

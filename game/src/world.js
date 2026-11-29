@@ -1,7 +1,7 @@
 // Tumbleforge — game state, part palette, gravity presets, challenges and spawn presets.
 // Pure data + world building over physics.js; no DOM, no audio, no imports beyond physics.js.
 
-import { addBody, addJoint, createWorld } from './physics.js';
+import { addBody, addJoint, createWorld, mulberry32 } from './physics.js';
 
 export const GRAVITY_PRESETS = {
   earth: { x: 0, y: -22 },
@@ -74,11 +74,21 @@ export function resetWorld(game) {
   game.world.time = 0;
   game.world.step = 0;
   game.world.debris = 0;
+  game.world.score = 0;
   game.world.motorOn = false;
+  // Full reset means the id counters and the rng restart too: leaving them
+  // running made a reloaded challenge diverge from a fresh one (ids kept
+  // climbing, particle rng kept advancing) — the audit flagged all three.
+  game.world._nextBodyId = 1;
+  game.world._nextJointId = 1;
+  game.world.rng = mulberry32(game.world.seed ?? 1337);
+  game.world._eventsSeen = 0;
+  game.score = 0;
   game.time = 0;
   game._towerHold = 0;
   game._dominoFallen = 0;
   game._derbyElapsed = 0;
+  game._derbyDebrisScore = 0;
   game._catapultScored = false;
   game._bridgeBroken = 0;
   game._bellHomeX = undefined;
@@ -151,9 +161,14 @@ export function spawnPreset(game, name) {
     return true;
   }
   if (name === 'wreckingBall') {
-    const pivot = addBody(w, { shape: 'box', x: -14, y: 26, w: 1, h: 1, material: 'steel', fixed: true, group: 'level' });
-    const ball = addBody(w, { shape: 'circle', x: -6, y: 18, r: 2.2, material: 'boulder', group: 'wrecker' });
-    addJoint(w, { kind: 'rope', a: pivot.id, b: ball.id, ax: 0, ay: 0, bx: 0, by: 0, rest: 10, breakForce: 99999 });
+    // Geometry recalibrated (audit): the old pivot at (-14, 26) with a 10-rope
+    // kept the ball's centre at y >= 16 — it swung OVER the ~11-tall tower and
+    // its right edge never got past x -6.8, so it could not touch the tower at
+    // all. Pivot (-11, 15) + rope 9: the ball hangs at tower mid-height (y 6)
+    // and its swing carries it through the tower's left posts and plates.
+    const pivot = addBody(w, { shape: 'box', x: -11, y: 15, w: 1, h: 1, material: 'steel', fixed: true, group: 'level' });
+    const ball = addBody(w, { shape: 'circle', x: -17.9, y: 9.2, r: 2.2, material: 'boulder', group: 'wrecker' });
+    addJoint(w, { kind: 'rope', a: pivot.id, b: ball.id, ax: 0, ay: 0, bx: 0, by: 0, rest: 9, breakForce: 99999 });
     ball.vx = 6;
     return true;
   }
@@ -180,16 +195,18 @@ export function spawnPreset(game, name) {
   }
   if (name === 'dominoRow') {
     for (let i = 0; i < 12; i++) {
-      addBody(w, { shape: 'box', x: -24 + i * 2.6, y: 1.6, w: 0.5, h: 3.2, material: 'wood', group: 'domino' });
+      addBody(w, { shape: 'box', x: -24 + i * 2.15, y: 1.6, w: 0.5, h: 3.2, material: 'wood', group: 'domino' });
     }
-    // Trigger lever + TNT + bell target at the end. The last domino (x=4.6) falls 3.2
-    // forward, so the TNT must sit within its reach (x=7); the bell sits inside the
-    // blast radius (x=12). The domino-run TNT is primed (health 40) so one falling
-    // domino sets it off — otherwise the chain stalls in front of it.
+    // Trigger lever + TNT + bell target at the end. Spacing 2.15 (was 2.6): with
+    // the honest contact solver a falling domino's base can slide back ~0.4, and
+    // at 2.6 spacing its tip only grazed the next domino — the chain stalled after
+    // the first fall. The last domino (x=-0.35) falls 3.2 forward, so the TNT sits
+    // within its reach (x=2.9); the bell sits inside the blast radius (x=6.4). The
+    // domino-run TNT is primed (health 40) so one falling domino sets it off.
     addBody(w, { shape: 'box', x: -27, y: 1, w: 2.4, h: 0.5, angle: 0.5, material: 'steel', group: 'domino' });
-    addBody(w, { shape: 'box', x: 7, y: 1, w: 1, h: 1, material: 'tnt', health: 40, group: 'domino' });
+    addBody(w, { shape: 'box', x: 2.9, y: 1, w: 1, h: 1, material: 'tnt', health: 40, group: 'domino' });
     // Light wooden bell: the blast must fling it >2 units to ring.
-    addBody(w, { shape: 'circle', x: 10.5, y: 1.4, r: 1.4, material: 'wood', group: 'bell' });
+    addBody(w, { shape: 'circle', x: 6.4, y: 1.4, r: 1.4, material: 'wood', group: 'bell' });
     return true;
   }
   if (name === 'bridgeDeck') {
@@ -213,13 +230,18 @@ export function spawnPreset(game, name) {
     // base under the arm blocks that rotation (the arm's left end digs into it, and the
     // contact impulse kills av=14 on step 1). Pin anchors coincide at the fulcrum top.
     const fulcrum = addBody(w, { shape: 'box', x: -24, y: 1, w: 1, h: 2, material: 'steel', fixed: true, group: 'level' });
-    const arm = addBody(w, { shape: 'box', x: -20.5, y: 2.25, w: 7, h: 0.5, material: 'steel', group: 'catapult' });
-    addJoint(w, { kind: 'pin', a: fulcrum.id, b: arm.id, ax: 0, ay: 1, bx: -3.5, by: -0.25, rest: 0 });
+    // Arm lengthened 7 -> 10 and boulder lightened r 0.9 -> 0.7 (recalibrated for
+    // the honest contact solver): the old rig's first-step momentum transfer threw
+    // the heavy boulder almost straight up and killed the arm's spin, so the
+    // GO launch (arm.av = 14 in main.js) died at x ~ -10.5. The longer arm raises
+    // tip speed and the lighter boulder leaves with a real forward fling.
+    const arm = addBody(w, { shape: 'box', x: -19, y: 2.25, w: 10, h: 0.5, material: 'steel', group: 'catapult' });
+    addJoint(w, { kind: 'pin', a: fulcrum.id, b: arm.id, ax: 0, ay: 1, bx: -5, by: -0.25, rest: 0 });
     // Lip at the arm's right end: a cup wall that keeps the boulder from rolling off
     // while the arm tips cocked during settling; the launch flings it over the lip.
-    const lip = addBody(w, { shape: 'box', x: -17.1, y: 2.75, w: 0.3, h: 1, material: 'steel', group: 'catapult' });
-    addJoint(w, { kind: 'pin', a: arm.id, b: lip.id, ax: 3.4, ay: 0.5, bx: 0, by: 0, rest: 0 });
-    addBody(w, { shape: 'circle', x: -18, y: 3.4, r: 0.9, material: 'boulder', group: 'catapult' });
+    const lip = addBody(w, { shape: 'box', x: -14.1, y: 2.75, w: 0.3, h: 1, material: 'steel', group: 'catapult' });
+    addJoint(w, { kind: 'pin', a: arm.id, b: lip.id, ax: 4.9, ay: 0.5, bx: 0, by: 0, rest: 0 });
+    addBody(w, { shape: 'circle', x: -15, y: 3.2, r: 0.7, material: 'boulder', group: 'catapult' });
     // Three targets at increasing distance.
     for (let i = 0; i < 3; i++) {
       addBody(w, { shape: 'box', x: 4 + i * 7, y: 1.5 + i, w: 1.2, h: 3, material: 'glass', group: 'target' });

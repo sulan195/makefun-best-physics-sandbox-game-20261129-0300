@@ -16,7 +16,7 @@ export const MATERIALS = {
   wood:    { density: 0.6,  friction: 0.7,  restitution: 0.15, breakForce: 900,   color: 0x9a6b3f, name: 'Wood' },
   steel:   { density: 2.2,  friction: 0.4,  restitution: 0.1,  breakForce: 4000,  color: 0x8a94a6, name: 'Steel' },
   rubber:  { density: 0.9,  friction: 1.0,  restitution: 0.75, breakForce: 1200,  color: 0x2e2a33, name: 'Rubber' },
-  glass:   { density: 0.5,  friction: 0.2,  restitution: 0.3,  breakForce: 250,   color: 0x9fd8e8, name: 'Glass' },
+  glass:   { density: 0.5,  friction: 0.2,  restitution: 0.3,  breakForce: 160,   color: 0x9fd8e8, name: 'Glass' },
   ice:     { density: 0.55, friction: 0.05, restitution: 0.2,  breakForce: 400,   color: 0xcfeef5, name: 'Ice' },
   boulder: { density: 3.0,  friction: 0.9,  restitution: 0.05, breakForce: 99999, color: 0x6b6f75, name: 'Boulder' },
   tnt:     { density: 0.7,  friction: 0.6,  restitution: 0.1,  breakForce: 150,   color: 0xc22e2e, name: 'TNT' },
@@ -37,6 +37,7 @@ export function createWorld(opts = {}) {
     step: 0,
     bounds: { w: opts.bounds?.w ?? 64, h: opts.bounds?.h ?? 36 },
     events: [],
+    seed: opts.seed ?? 1337,
     rng: opts.rng ?? mulberry32(opts.seed ?? 1337),
     score: 0,
     debris: 0,
@@ -64,8 +65,54 @@ function massProps(body) {
   body.invInertia = inertia > 0 ? 1 / inertia : 0;
 }
 
-function wake(body) {
-  if (body && !body.fixed && !body.dead) { body.asleep = false; body.sleepSteps = 0; }
+function wake(body, world = null) {
+  if (!body) return;
+  if (!body.fixed && !body.dead) {
+    body.asleep = false;
+    body.sleepSteps = 0;
+    body._sleepRef = undefined;
+  }
+  if (!world) return;
+  // Island wake: a body that wakes can no longer support or hang from its sleeping
+  // neighbours, so everything touching it (AABB overlap, padded) or jointed to it
+  // wakes too, transitively. Without this, stacks float when a support is removed
+  // and jointed sleepers hang in mid-air.
+  const q = [body];
+  const seen = new Set([body.id]);
+  const pad = 0.15;
+  while (q.length > 0) {
+    const cur = q.shift();
+    const box = bodyAABB(cur);
+    for (const other of world.bodies) {
+      if (other.dead || other.fixed || seen.has(other.id)) continue;
+      const ob = bodyAABB(other);
+      if (
+        ob.maxX + pad >= box.minX &&
+        ob.minX - pad <= box.maxX &&
+        ob.maxY + pad >= box.minY &&
+        ob.minY - pad <= box.maxY
+      ) {
+        other.asleep = false;
+        other.sleepSteps = 0;
+        other._sleepRef = undefined;
+        seen.add(other.id);
+        q.push(other);
+      }
+    }
+    for (const j of world.joints) {
+      if (j.dead || (j.a !== cur.id && j.b !== cur.id)) continue;
+      const otherId = j.a === cur.id ? j.b : j.a;
+      if (seen.has(otherId)) continue;
+      const other = findBody(world, otherId);
+      if (other && !other.fixed) {
+        other.asleep = false;
+        other.sleepSteps = 0;
+        other._sleepRef = undefined;
+        seen.add(other.id);
+        q.push(other);
+      }
+    }
+  }
 }
 
 export function addBody(world, spec = {}) {
@@ -116,7 +163,9 @@ export function addBody(world, spec = {}) {
 export function removeBody(world, id) {
   const i = world.bodies.findIndex((b) => b.id === id);
   if (i < 0) return false;
-  world.bodies[i].dead = true;
+  const removed = world.bodies[i];
+  wake(removed, world);
+  removed.dead = true;
   world.bodies.splice(i, 1);
   for (let j = world.joints.length - 1; j >= 0; j--) {
     if (world.joints[j].a === id || world.joints[j].b === id) world.joints.splice(j, 1);
@@ -164,7 +213,11 @@ export function addJoint(world, spec = {}) {
 export function removeJoint(world, id) {
   const i = world.joints.findIndex((j) => j.id === id);
   if (i < 0) return false;
+  const j = world.joints[i];
+  const a = findBody(world, j.a), b = findBody(world, j.b);
   world.joints.splice(i, 1);
+  if (a && !a.fixed) wake(a, world);
+  if (b && !b.fixed) wake(b, world);
   return true;
 }
 
@@ -206,11 +259,22 @@ function collide(A, B) {
       px = box.x + cx * c - cy * s; py = box.y + cx * s + cy * c;
     } else {
       // Circle centre inside the box: push out along the smallest penetration axis.
+      // The contact point sits ON that face (offset by the centre's tangential
+      // position), never at the box centre — a centre point has zero torque arm, so
+      // the box would take the ejection impulse without reacting rotationally.
       const ox = hw - Math.abs(lx), oy = hh - Math.abs(ly);
-      let ilx, ily;
-      if (ox < oy) { ilx = lx >= 0 ? -1 : 1; ily = 0; depth = circle.r + ox; px = box.x + (lx >= 0 ? hw : -hw) * c; py = box.y + (lx >= 0 ? hw : -hw) * s; }
-      else { ilx = 0; ily = ly >= 0 ? -1 : 1; depth = circle.r + oy; px = box.x; py = box.y; }
+      let ilx, ily, fx, fy;
+      if (ox < oy) {
+        const sign = lx >= 0 ? 1 : -1;
+        ilx = -sign; ily = 0; depth = circle.r + ox;
+        fx = sign * hw; fy = ly;
+      } else {
+        const sign = ly >= 0 ? 1 : -1;
+        ilx = 0; ily = -sign; depth = circle.r + oy;
+        fx = lx; fy = sign * hh;
+      }
       nx = ilx * c - ily * s; ny = ilx * s + ily * c;
+      px = box.x + fx * c - fy * s; py = box.y + fx * s + fy * c;
     }
     // il points from the circle toward the box. The contact normal must point from A to B:
     // when A is the circle, that IS il; when A is the box, it is -il.
@@ -316,49 +380,74 @@ function applyImpulse(body, px, py, jx, jy) {
 
 function resolveContact(world, A, B, m, share = 1) {
   const { nx, ny, depth, px, py } = m;
+  // A sleeping body behaves as infinite mass until a significant impact wakes it
+  // (the wake gate lives in stepWorld's pair loop): resting stacks must be able to
+  // settle ON a sleeper instead of endlessly pushing against it.
+  const invA = A.fixed || A.asleep ? 0 : A.invMass;
+  const invB = B.fixed || B.asleep ? 0 : B.invMass;
+  const invInertiaA = A.fixed || A.asleep ? 0 : A.invInertia;
+  const invInertiaB = B.fixed || B.asleep ? 0 : B.invInertia;
+  const totalInv = invA + invB;
+  if (totalInv === 0) return;
   const rvA = pointVelocity(A, px, py), rvB = pointVelocity(B, px, py);
   const rvx = rvB.x - rvA.x, rvy = rvB.y - rvA.y;
   const vn = rvx * nx + rvy * ny;
-  const e = Math.min(A.restitution, B.restitution);
-  const totalInv = A.invMass + B.invMass;
-  if (totalInv === 0) return;
+  // Restitution only on a real impact; a resting contact must not bounce.
+  const e = -vn > 0.5 ? Math.min(A.restitution, B.restitution) : 0;
   // Positional correction (split by inverse mass, no jitter).
   // share = 1 / (points in this manifold): each point carries its fraction of the
   // correction, otherwise two points apply the full impulse twice and launch bodies.
   const percent = 0.8, slop = 0.01;
   const corr = (Math.max(depth - slop, 0) / totalInv) * percent * share;
-  if (!A.fixed) { A.x -= nx * corr * A.invMass; A.y -= ny * corr * A.invMass; }
-  if (!B.fixed) { B.x += nx * corr * B.invMass; B.y += ny * corr * B.invMass; }
-  // Velocity impulse on every solver iteration: the re-computed impulse damps the
-  // rocking rotation; restricting it to iteration 0 made even two stacked boxes explode.
+  if (invA > 0) { A.x -= nx * corr * invA; A.y -= ny * corr * invA; }
+  if (invB > 0) { B.x += nx * corr * invB; B.y += ny * corr * invB; }
+  // Velocity impulse on every solver iteration, with the FULL effective mass
+  // (linear + rotational): dividing by the linear sum alone while applyImpulse
+  // applies the torque term pumped energy into tip-first hits (KE x2.85 in the
+  // audit). No manifold share on the velocity impulse — each contact point
+  // carries its own; the share applies to the positional correction only.
   if (vn < 0) {
-    const jn = -(1 + e) * vn / totalInv * share;
-    applyImpulse(A, px, py, -nx * jn, -ny * jn);
-    applyImpulse(B, px, py, nx * jn, ny * jn);
-    // Friction.
+    const rAx = px - A.x, rAy = py - A.y;
+    const rBx = px - B.x, rBy = py - B.y;
+    const rnA = rAx * ny - rAy * nx;
+    const rnB = rBx * ny - rBy * nx;
+    const kn = totalInv + invInertiaA * rnA * rnA + invInertiaB * rnB * rnB;
+    const jn = -(1 + e) * vn / kn;
+    if (invA > 0) applyImpulse(A, px, py, -nx * jn, -ny * jn);
+    if (invB > 0) applyImpulse(B, px, py, nx * jn, ny * jn);
+    // Friction, re-evaluated AFTER the normal impulse with the same full
+    // effective mass along the tangent (the old code reused the pre-impulse
+    // relative velocity and the linear mass only).
     const tx = -ny, ty = nx;
-    const vt = rvx * tx + rvy * ty;
+    const tvA = pointVelocity(A, px, py), tvB = pointVelocity(B, px, py);
+    const vt = (tvB.x - tvA.x) * tx + (tvB.y - tvA.y) * ty;
+    const rtA = rAx * ty - rAy * tx;
+    const rtB = rBx * ty - rBy * tx;
+    const kt = totalInv + invInertiaA * rtA * rtA + invInertiaB * rtB * rtB;
     const mu = Math.sqrt(A.friction * B.friction);
-    const jt = Math.max(-mu * jn, Math.min(mu * jn, -vt / totalInv * share));
-    applyImpulse(A, px, py, -tx * jt, -ty * jt);
-    applyImpulse(B, px, py, tx * jt, ty * jt);
+    const jt = Math.max(-mu * jn, Math.min(mu * jn, -vt / kt));
+    if (invA > 0) applyImpulse(A, px, py, -tx * jt, -ty * jt);
+    if (invB > 0) applyImpulse(B, px, py, tx * jt, ty * jt);
     if (-vn > 3) {
       world.events.push({ type: 'collide', x: px, y: py, speed: -vn, a: A.id, b: B.id });
-      if (-vn > 12) damageBody(world, A, -vn * 6, px, py);
-      if (-vn > 12) damageBody(world, B, -vn * 6, px, py);
     }
+    // NOTE: no damage here. Impact damage is assessed once per body per step in
+    // stepWorld at the body's peak approach speed; charging it per contact point
+    // per solver iteration multiplied it ~5x (a flat vn~13 hit took 411 health
+    // off a glass box instead of ~78).
   }
 }
 
 function damageBody(world, body, amount, x, y) {
   if (body.fixed || body.dead || body.material === 'boulder') return;
   body.health -= amount;
-  wake(body);
+  wake(body, world);
   if (body.health <= 0) destroyBody(world, body);
 }
 
 function destroyBody(world, body) {
   if (body.dead || body.fixed) return;
+  wake(body, world);
   body.dead = true;
   world.debris += 1;
   world.events.push({ type: 'break', x: body.x, y: body.y, bodyId: body.id });
@@ -382,21 +471,35 @@ export function applyExplosion(world, x, y, radius = 6, power = 900) {
   for (const b of world.bodies) {
     if (b.dead || b.fixed) continue;
     const dx = b.x - x, dy = b.y - y;
-    const extent = b.shape === 'circle' ? b.r : 0.4 * Math.hypot(b.w, b.h);
-    const surf = Math.max(0, Math.hypot(dx, dy) - extent);
+    // Distance from the blast centre to the body's SURFACE, exact for circles and
+    // rotated boxes. The old centre-minus-approximate-extent estimate damaged and
+    // shoved bodies whose surface was well outside the radius (phantom hits),
+    // and its damage bypassed damageBody entirely, so boulders lost health.
+    let surf;
+    if (b.shape === 'circle') {
+      surf = Math.max(0, Math.hypot(dx, dy) - b.r);
+    } else {
+      const c = Math.cos(b.angle), s = Math.sin(b.angle);
+      const ox = Math.max(0, Math.abs(dx * c + dy * s) - b.w / 2);
+      const oy = Math.max(0, Math.abs(-dx * s + dy * c) - b.h / 2);
+      surf = Math.hypot(ox, oy);
+    }
     if (surf > radius) continue;
-    const falloff = Math.max(0, 1 - surf / radius);
+    const falloff = radius > 0 ? Math.max(0, 1 - surf / radius) : 0;
+    const atten = falloff * (0.55 + 0.45 * falloff);
     const d = Math.hypot(dx, dy) || 0.0001;
     let nx = dx / d, ny = dy / d + 0.22;
     const nl = Math.hypot(nx, ny);
     nx /= nl; ny /= nl;
-    wake(b);
-    const impulse = power * 0.045 * falloff * (0.55 + 0.45 * falloff);
+    wake(b, world);
+    const impulse = power * 0.045 * atten;
     b.vx += nx * impulse * b.invMass;
     b.vy += ny * impulse * b.invMass;
     b.av += ((dx * ny - dy * nx) * 0.18) * impulse * b.invInertia;
-    b.health -= power * 1.45 * falloff * falloff;
-    if (b.health <= 0) destroyBody(world, b);
+    // Damage through damageBody with the SAME attenuation as the impulse:
+    // boulders are immune to the damage but still get pushed; TNT still chains.
+    const dmg = power * 1.45 * atten;
+    if (dmg > 0) damageBody(world, b, dmg, b.x, b.y);
   }
   // Blast breaks weak joints near the centre.
   for (const j of world.joints) {
@@ -406,8 +509,10 @@ export function applyExplosion(world, x, y, radius = 6, power = 900) {
     const wa = localToWorld(a, j.ax, j.ay), wb = localToWorld(b, j.bx, j.by);
     const mx = (wa.x + wb.x) / 2, my = (wa.y + wb.y) / 2;
     const dist = Math.hypot(mx - x, my - y);
-    if (dist <= radius && power * 2.2 * (1 - dist / radius) > j.breakForce) {
+    if (dist <= radius && radius > 0 && power * 2.2 * (1 - dist / radius) > j.breakForce) {
       j.dead = true;
+      if (!a.fixed) wake(a, world);
+      if (!b.fixed) wake(b, world);
       world.events.push({ type: 'snap', x: mx, y: my, jointId: j.id });
     }
   }
@@ -416,59 +521,115 @@ export function applyExplosion(world, x, y, radius = 6, power = 900) {
 
 // ---- joints ------------------------------------------------------------------
 
-function solveJoint(world, j) {
+function solveJoint(world, j, dt = 1 / 120) {
   const a = findBody(world, j.a), b = findBody(world, j.b);
-  if (!a || !b || a.dead || b.dead) { j.dead = true; return; }
+  if (!a || !b || a.dead || b.dead) {
+    if (!j.dead) {
+      j.dead = true;
+      if (a && !a.fixed) wake(a, world);
+      if (b && !b.fixed) wake(b, world);
+    }
+    return;
+  }
+  // A joint between two immovable (fixed or sleeping) bodies does nothing; this is
+  // what lets jointed structures sleep as one island.
+  if ((a.fixed || a.asleep) && (b.fixed || b.asleep)) return;
   const wa = localToWorld(a, j.ax, j.ay), wb = localToWorld(b, j.bx, j.by);
-  let dx = wb.x - wa.x, dy = wb.y - wa.y;
-  const dist = Math.hypot(dx, dy) || 0.0001;
-  dx /= dist; dy /= dist;
+  const rx = wb.x - wa.x, ry = wb.y - wa.y;
+  const dist = Math.hypot(rx, ry);
   const err = dist - j.rest;
   if (j.kind === 'rope' && err <= 0) return; // slack rope does nothing
-  const totalInv = a.invMass + b.invMass;
+
+  const rvA = pointVelocity(a, wa.x, wa.y), rvB = pointVelocity(b, wb.x, wb.y);
+  const rvx = rvB.x - rvA.x, rvy = rvB.y - rvA.y;
+  if (a.asleep || b.asleep) {
+    // A sleeper is only disturbed by a joint under real stress: a fast-moving
+    // partner, or a fresh constraint error pulling on it.
+    const awake = a.asleep ? b : a;
+    const relSpeed = Math.hypot(rvx, rvy);
+    if (relSpeed > 0.15 || (awake.sleepSteps === 0 && (relSpeed > 0.05 || Math.abs(err) > 0.02))) {
+      if (a.asleep) wake(a, world);
+      if (b.asleep) wake(b, world);
+    }
+  }
+
+  const invMassA = a.fixed || a.asleep ? 0 : a.invMass;
+  const invMassB = b.fixed || b.asleep ? 0 : b.invMass;
+  const invInertiaA = a.fixed || a.asleep ? 0 : a.invInertia;
+  const invInertiaB = b.fixed || b.asleep ? 0 : b.invInertia;
+  const totalInv = invMassA + invMassB;
   if (totalInv === 0) return;
+
+  // Radial axis between the anchors; deterministic fallback when they coincide.
+  const dx = dist > 1e-6 ? rx / dist : 1;
+  const dy = dist > 1e-6 ? ry / dist : 0;
   if (j.kind === 'spring') {
-    // Hooke + damping along the line.
-    const rvA = pointVelocity(a, wa.x, wa.y), rvB = pointVelocity(b, wb.x, wb.y);
-    const rel = (rvB.x - rvA.x) * dx + (rvB.y - rvA.y) * dy;
+    // Hooke + damping along the line. solveJoint runs 9x per step, so the spring
+    // force integrates over the real dt split evenly across those solves (the old
+    // hardcoded 0.016 * 0.5 per solve over-applied it ~4.3x).
+    const rel = rvx * dx + rvy * dy;
     const f = -j.stiffness * err - 8 * rel;
-    const impulse = f * 0.016 * 0.5;
-    applyImpulse(a, wa.x, wa.y, -dx * impulse, -dy * impulse);
-    applyImpulse(b, wb.x, wb.y, dx * impulse, dy * impulse);
+    const impulse = f * (dt / 9);
+    if (invMassA > 0) applyImpulse(a, wa.x, wa.y, -dx * impulse, -dy * impulse);
+    if (invMassB > 0) applyImpulse(b, wb.x, wb.y, dx * impulse, dy * impulse);
     if (Math.abs(f) > j.breakForce) {
       j.dead = true;
+      if (!a.fixed) wake(a, world);
+      if (!b.fixed) wake(b, world);
       world.events.push({ type: 'snap', x: (wa.x + wb.x) / 2, y: (wa.y + wb.y) / 2, jointId: j.id });
     }
     return;
   }
-  // Pin (and taut rope): positional correction 0.2 per iteration (9 solves/step).
-  // 0.1 was too soft to hold a loaded bridge deck level; 0.2 with the corrected
-  // velocity damping and angular damping keeps the tower stable too (verified).
-  const corr = (err / totalInv) * 0.2;
-  if (!a.fixed) { a.x += dx * corr * a.invMass; a.y += dy * corr * a.invMass; }
-  if (!b.fixed) { b.x -= dx * corr * b.invMass; b.y -= dy * corr * b.invMass; }
-  // Velocity: damp the relative velocity AT THE ANCHOR POINTS, with the correct effective
-  // mass per axis (linear + rotational). Damping the centres instead freezes rotation
-  // about the pin — the catapult arm could not swing (boulder never launched). Damping
-  // at the anchors with the naive 0.3/totalInv ignores the rotational term and explodes,
-  // so each axis uses k = invMassA + invMassB + invInertia·(r×n)².
-  const rvA = pointVelocity(a, wa.x, wa.y), rvB = pointVelocity(b, wb.x, wb.y);
-  const rvx = rvB.x - rvA.x, rvy = rvB.y - rvA.y;
+
   const rAx = wa.x - a.x, rAy = wa.y - a.y, rBx = wb.x - b.x, rBy = wb.y - b.y;
-  const kx = a.invMass + b.invMass + a.invInertia * rAy * rAy + b.invInertia * rBy * rBy;
-  const ky = a.invMass + b.invMass + a.invInertia * rAx * rAx + b.invInertia * rBx * rBx;
-  if (kx > 0) {
-    const jx = (-rvx * 0.3) / kx;
-    applyImpulse(a, wa.x, wa.y, -jx, 0);
-    applyImpulse(b, wb.x, wb.y, jx, 0);
+  if (j.kind === 'pin' && j.rest <= 1e-4) {
+    // Revolute hinge: the anchors coincide, so the constraint is genuinely 2-DOF —
+    // it binds the anchor POINT, not a distance. Wheels, tower posts and the
+    // catapult fulcrum all ride on this branch; a radial-only hinge would let the
+    // wheel slide off its hub. Velocity still damps the relative velocity AT THE
+    // ANCHOR POINTS with per-axis rotational effective mass (the catapult lesson:
+    // damping the centres instead freezes rotation about the pin).
+    const corr = 0.2 / totalInv;
+    if (invMassA > 0) { a.x += rx * corr * invMassA; a.y += ry * corr * invMassA; }
+    if (invMassB > 0) { b.x -= rx * corr * invMassB; b.y -= ry * corr * invMassB; }
+    const kx = invMassA + invMassB + invInertiaA * rAy * rAy + invInertiaB * rBy * rBy;
+    const ky = invMassA + invMassB + invInertiaA * rAx * rAx + invInertiaB * rBx * rBx;
+    if (kx > 0) {
+      const jx = (-rvx * 0.3) / kx;
+      if (invMassA > 0) applyImpulse(a, a.x + rAx, a.y + rAy, -jx, 0);
+      if (invMassB > 0) applyImpulse(b, b.x + rBx, b.y + rBy, jx, 0);
+    }
+    if (ky > 0) {
+      const jy = (-rvy * 0.3) / ky;
+      if (invMassA > 0) applyImpulse(a, a.x + rAx, a.y + rAy, 0, -jy);
+      if (invMassB > 0) applyImpulse(b, b.x + rBx, b.y + rBy, 0, jy);
+    }
+  } else {
+    // Distance constraint (pin rod / taut rope): positional correction 0.2 per
+    // iteration (9 solves/step) along the radial axis only, and the velocity solve
+    // binds ONLY the radial component of the anchor-relative velocity. The
+    // tangential component IS the swing — damping it (the old per-axis anchor
+    // damping applied to distance joints too) froze the wrecking ball mid-arc.
+    const corr = (err / totalInv) * 0.2;
+    if (invMassA > 0) { a.x += dx * corr * invMassA; a.y += dy * corr * invMassA; }
+    if (invMassB > 0) { b.x -= dx * corr * invMassB; b.y -= dy * corr * invMassB; }
+    const vn = rvx * dx + rvy * dy;
+    if (j.kind !== 'rope' || vn > 0) {
+      const rnA = rAx * dy - rAy * dx;
+      const rnB = rBx * dy - rBy * dx;
+      const kn = invMassA + invMassB + invInertiaA * rnA * rnA + invInertiaB * rnB * rnB;
+      if (kn > 0) {
+        const jn = -vn / kn;
+        if (invMassA > 0) applyImpulse(a, a.x + rAx, a.y + rAy, -dx * jn, -dy * jn);
+        if (invMassB > 0) applyImpulse(b, b.x + rBx, b.y + rBy, dx * jn, dy * jn);
+      }
+    }
   }
-  if (ky > 0) {
-    const jy = (-rvy * 0.3) / ky;
-    applyImpulse(a, wa.x, wa.y, 0, -jy);
-    applyImpulse(b, wb.x, wb.y, 0, jy);
-  }
+
   if (Math.abs(err) * j.stiffness > j.breakForce) {
     j.dead = true;
+    if (!a.fixed) wake(a, world);
+    if (!b.fixed) wake(b, world);
     world.events.push({ type: 'snap', x: (wa.x + wb.x) / 2, y: (wa.y + wb.y) / 2, jointId: j.id });
   }
 }
@@ -502,12 +663,27 @@ export function raycastBodies(world, x0, y0, x1, y1) {
 }
 
 export function worldStateHash(world) {
-  // FNV-1a over rounded live-body state (determinism test oracle).
+  // FNV-1a over canonical IEEE-754 float64 live-body state (determinism test
+  // oracle). The old rounded mix (v*1000, two bytes) collided for 0, NaN and
+  // 65.536 — they all folded to the same byte pair. Hashing the raw float64
+  // bytes keeps every distinct state distinct; NaN is canonicalised to the
+  // standard quiet-NaN pattern and -0 to +0 so equivalent states hash equal.
   let h = 0x811c9dc5;
+  const buf = new ArrayBuffer(8);
+  const view = new DataView(buf);
+  const bytes = new Uint8Array(buf);
   const mix = (v) => {
-    const n = Math.round(v * 1000);
-    h ^= n & 0xff; h = Math.imul(h, 0x01000193) >>> 0;
-    h ^= (n >> 8) & 0xff; h = Math.imul(h, 0x01000193) >>> 0;
+    const x = Number(v);
+    if (Number.isNaN(x)) {
+      view.setUint32(0, 0x00000000, true);
+      view.setUint32(4, 0x7ff80000, true);
+    } else {
+      view.setFloat64(0, x === 0 ? 0 : x, true);
+    }
+    for (let i = 0; i < 8; i++) {
+      h ^= bytes[i];
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
   };
   const live = world.bodies.filter((b) => !b.dead).sort((a, b) => a.id - b.id);
   for (const b of live) {
@@ -519,121 +695,356 @@ export function worldStateHash(world) {
 // ---- main step -----------------------------------------------------------------
 
 export function stepWorld(world, dt) {
+  // Sanitize non-finite body state at step start: a single Infinity/NaN in a
+  // body's pose or dimensions explodes the broadphase grid (cell indices run
+  // away), and NaN velocities poison every contact they touch. Such a body is
+  // removed as debris, deterministically, before anything else runs.
+  let removedInvalid = false;
+  for (const b of world.bodies) {
+    if (b.dead) continue;
+    const finiteDim = b.shape === 'circle'
+      ? Number.isFinite(b.r)
+      : (Number.isFinite(b.w) && Number.isFinite(b.h));
+    if (
+      !finiteDim ||
+      !Number.isFinite(b.x) || !Number.isFinite(b.y) ||
+      !Number.isFinite(b.vx) || !Number.isFinite(b.vy) ||
+      !Number.isFinite(b.angle) || !Number.isFinite(b.av) ||
+      !Number.isFinite(b.invMass) || !Number.isFinite(b.invInertia)
+    ) {
+      wake(b, world);
+      b.dead = true;
+      world.debris += 1;
+      removedInvalid = true;
+    }
+  }
+  if (removedInvalid) {
+    for (const j of world.joints) {
+      if (j.dead) continue;
+      const a = findBody(world, j.a), b = findBody(world, j.b);
+      if (!a || !b) {
+        j.dead = true;
+        if (a && !a.fixed) wake(a, world);
+        if (b && !b.fixed) wake(b, world);
+      }
+    }
+    world.bodies = world.bodies.filter((b) => !b.dead);
+    world.joints = world.joints.filter((j) => !j.dead);
+  }
+  if (!Number.isFinite(dt) || dt < 0) return;
+
   const g = world.gravity;
-  // Forces + integration.
+  const prevPose = new Map();
+
+  // Actuation comes BEFORE the sleep skip and before substep sizing: a sleeping
+  // motor wheel or a due piston must wake up and act, not sleep through its own
+  // trigger.
   for (const b of world.bodies) {
     if (b.dead || b.fixed) continue;
-    if (b.asleep) continue;
-    let fx = g.x + world.wind * 0.4;
-    let fy = g.y;
-    if (b.material === 'balloon') {
-      // Buoyancy: rises against gravity, plus a gentle wind drift.
-      fy = -g.y * 1.6 + g.y * 0.2;
-      fx += world.wind * 1.2;
+    const motorActive = !!(b.motor && world.motorOn && (b.motor.power ?? 16) !== 0);
+    const pistonDue = !!(b.userData?.piston && !b.userData.piston.extended && world.time > (b.userData.piston.at ?? 0));
+    if (motorActive) {
+      if (b.asleep) wake(b, world);
+      else b.sleepSteps = 0;
     }
-    b.vx += fx * dt * (b.invMass > 0 ? 1 : 0);
-    b.vy += fy * dt;
-    // Motor wheels: drive toward a target angular velocity while motorOn.
-    // dir=+1 means drive toward +x (right): rolling right is clockwise, i.e. negative av.
-    if (b.motor && world.motorOn) {
-      const target = -(b.motor.dir ?? 1) * b.motor.power * 0.55;
-      b.av += Math.max(-3, Math.min(3, (target - b.av) * 0.35));
-    }
-    // Piston: extends once, then holds.
-    if (b.userData?.piston && !b.userData.piston.extended && world.time > (b.userData.piston.at ?? 0)) {
+    if (pistonDue) {
+      // Piston: extends once, then holds.
       b.userData.piston.extended = true;
       b.w = b.userData.piston.extW ?? b.w * 1.9;
       massProps(b);
-    }
-    b.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, b.vx));
-    b.vy = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, b.vy));
-    b.av = Math.max(-MAX_AV, Math.min(MAX_AV, b.av));
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
-    b.angle += b.av * dt;
-    // Angular damping: kills the slow tilt growth of resting stacks (sequential impulse
-    // resolution feeds a tiny unbalanced torque into plates each step; without damping
-    // the 3-floor tower shears and breaks at ~step 330). 0.995/step halves angular
-    // velocity every ~0.6 s — barely felt in play, decisive for stability.
-    b.av *= 0.995;
-    // NOTE: there is deliberately NO hard ground plane here. The ground is a real body
-    // (groundSlab in world.js) and resting contacts are resolved by the pair solver, which
-    // is the only way boxes get the restoring torque that keeps them upright. An earlier
-    // hard plane snapped bodies to exact touch before the solver ran, so slab contacts
-    // never formed, posts had no rotational grounding, and towers toppled by themselves.
-    // Bodies that fall out of the arena are swept below.
-    // Sleep: still bodies rest.
-    const speed = Math.hypot(b.vx, b.vy) + Math.abs(b.av) * 0.5;
-    if (speed < 0.05 && b.y > 0.05) {
-      b.sleepSteps += 1;
-      if (b.sleepSteps >= 60) { b.asleep = true; b.vx = 0; b.vy = 0; b.av = 0; }
-    } else {
-      b.sleepSteps = 0;
+      wake(b, world);
     }
   }
 
-  // Broadphase: uniform grid, then narrowphase with solver iterations.
-  const grid = new Map();
-  const key = (cx, cy) => `${cx},${cy}`;
-  for (const b of world.bodies) {
-    if (b.dead) continue;
-    const box = bodyAABB(b);
-    const x0 = Math.floor(box.minX / CELL), x1 = Math.floor(box.maxX / CELL);
-    const y0 = Math.floor(box.minY / CELL), y1 = Math.floor(box.maxY / CELL);
-    for (let cx = x0; cx <= x1; cx++) {
-      for (let cy = y0; cy <= y1; cy++) {
-        const k = key(cx, cy);
-        if (!grid.has(k)) grid.set(k, []);
-        grid.get(k).push(b);
+  // Peak approach speed per body across this step's substeps & solver iterations;
+  // impact damage is charged once per body per step from this peak (see tail).
+  const peakImpact = new Map();
+
+  // Adaptive substepping: a fast small body can cross a thin wall inside one
+  // fixed step and never generate a manifold (measured: an r=0.05 projectile at
+  // speed 60 through a 0.05-thick wall). When an awake body's predicted
+  // displacement exceeds 40% of its smallest dimension, the step is split —
+  // capped at 32 substeps so a pathological scene stays bounded. Ordinary
+  // scenes never split: at dt=1/120 a body must outrun 0.4*minDim per step.
+  const MAX_SUBSTEPS = 32;
+  let remDt = dt;
+  let subCount = 0;
+  do {
+    let splits = 1;
+    if (remDt > 0) {
+      const budget = MAX_SUBSTEPS - subCount;
+      for (const b of world.bodies) {
+        if (b.dead || b.fixed || b.asleep) continue;
+        let fx = g.x + world.wind * 0.4;
+        let fy = g.y;
+        if (b.material === 'balloon') {
+          fy = -g.y * 1.6 + g.y * 0.2;
+          fx += world.wind * 1.2;
+        }
+        const vx0 = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, b.vx));
+        const vy0 = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, b.vy));
+        const vx1 = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, b.vx + fx * remDt * (b.invMass > 0 ? 1 : 0)));
+        const vy1 = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, b.vy + fy * remDt));
+        const disp = Math.hypot(Math.max(Math.abs(vx0), Math.abs(vx1)), Math.max(Math.abs(vy0), Math.abs(vy1))) * remDt;
+        const minDim = Math.max(0.01, b.shape === 'circle' ? b.r * 2 : Math.min(b.w, b.h));
+        const safe = minDim * 0.4;
+        if (disp > safe) {
+          const need = Math.ceil(disp / safe);
+          if (need > splits) splits = need;
+        }
       }
+      if (splits > budget) splits = budget;
+    }
+    const fullStep = subCount === 0 && splits <= 1;
+    const subDt = splits <= 1 ? remDt : remDt / splits;
+    remDt = splits <= 1 ? 0 : remDt - subDt;
+    const stepFrac = fullStep || dt <= 0 ? 1 : subDt / dt;
+    // Per-substep rates scale with the fraction so a split step applies the same
+    // total motor gain and angular damping as an unsplit one.
+    const angDamp = fullStep ? 0.995 : Math.pow(0.995, stepFrac);
+    subCount += 1;
+
+    // Forces + integration.
+    for (const b of world.bodies) {
+      if (b.dead || b.fixed || b.asleep) continue;
+      if (!prevPose.has(b.id)) prevPose.set(b.id, { x: b.x, y: b.y, angle: b.angle });
+      let fx = g.x + world.wind * 0.4;
+      let fy = g.y;
+      if (b.material === 'balloon') {
+        // Buoyancy: rises against gravity, plus a gentle wind drift.
+        fy = -g.y * 1.6 + g.y * 0.2;
+        fx += world.wind * 1.2;
+      }
+      b.vx += fx * subDt * (b.invMass > 0 ? 1 : 0);
+      b.vy += fy * subDt;
+      // Motor wheels: drive toward a target angular velocity while motorOn.
+      // dir=+1 means drive toward +x (right): rolling right is clockwise, i.e. negative av.
+      if (b.motor && world.motorOn) {
+        const target = -(b.motor.dir ?? 1) * b.motor.power * 0.55;
+        if (fullStep) {
+          b.av += Math.max(-3, Math.min(3, (target - b.av) * 0.35));
+        } else {
+          const maxDelta = 3 * stepFrac;
+          const gain = 1 - Math.pow(1 - 0.35, stepFrac);
+          b.av += Math.max(-maxDelta, Math.min(maxDelta, (target - b.av) * gain));
+        }
+      }
+      b.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, b.vx));
+      b.vy = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, b.vy));
+      b.av = Math.max(-MAX_AV, Math.min(MAX_AV, b.av));
+      b.x += b.vx * subDt;
+      b.y += b.vy * subDt;
+      b.angle += b.av * subDt;
+      // Angular damping: kills the slow tilt growth of resting stacks (sequential impulse
+      // resolution feeds a tiny unbalanced torque into plates each step; without damping
+      // the 3-floor tower shears and breaks at ~step 330). 0.995/step halves angular
+      // velocity every ~0.6 s — barely felt in play, decisive for stability.
+      b.av *= angDamp;
+      // NOTE: there is deliberately NO hard ground plane here. The ground is a real body
+      // (groundSlab in world.js) and resting contacts are resolved by the pair solver, which
+      // is the only way boxes get the restoring torque that keeps them upright. An earlier
+      // hard plane snapped bodies to exact touch before the solver ran, so slab contacts
+      // never formed, posts had no rotational grounding, and towers toppled by themselves.
+      // Bodies that fall out of the arena are swept below.
+      // NOTE: sleep is NOT evaluated here. Measured pre-solver, the per-step gravity
+      // increment (vy ~ -0.183 at dt=1/120) always exceeded the stillness threshold, so
+      // nothing ever slept. Sleep is evaluated after the solver, from net step motion.
+    }
+
+    // Broadphase: uniform grid, then narrowphase with solver iterations.
+    const grid = new Map();
+    const key = (cx, cy) => `${cx},${cy}`;
+    for (const b of world.bodies) {
+      if (b.dead) continue;
+      const box = bodyAABB(b);
+      const x0 = Math.floor(box.minX / CELL), x1 = Math.floor(box.maxX / CELL);
+      const y0 = Math.floor(box.minY / CELL), y1 = Math.floor(box.maxY / CELL);
+      for (let cx = x0; cx <= x1; cx++) {
+        for (let cy = y0; cy <= y1; cy++) {
+          const k = key(cx, cy);
+          if (!grid.has(k)) grid.set(k, []);
+          grid.get(k).push(b);
+        }
+      }
+    }
+    const seen = new Set();
+    const pairs = [];
+    for (const cell of grid.values()) {
+      for (let i = 0; i < cell.length; i++) {
+        for (let j = i + 1; j < cell.length; j++) {
+          const A = cell[i], B = cell[j];
+          if (A.dead || B.dead || (A.fixed && B.fixed)) continue;
+          const id = A.id < B.id ? `${A.id}:${B.id}` : `${B.id}:${A.id}`;
+          if (seen.has(id)) continue;
+          seen.add(id);
+          pairs.push([A, B]);
+        }
+      }
+    }
+    // A sleeper wakes only on a significant interaction: an approaching impact faster
+    // than the per-step gravity feed, a tangential drag its friction cannot hold, or a
+    // deep overlap (something is being pushed into it). Resting contact alone must NOT
+    // wake — the old unconditional wake(A)/wake(B) here was half of why sleep never held.
+    const wakeSpeed = Math.max(0.5, 2.2 * Math.hypot(g.x, g.y) * subDt);
+    for (let iter = 0; iter < 3; iter++) {
+      for (const [A, B] of pairs) {
+        if (A.dead || B.dead) continue;
+        if ((A.fixed || A.asleep) && (B.fixed || B.asleep)) continue;
+        const ms = collide(A, B);
+        if (ms) {
+          if (A.asleep || B.asleep) {
+            const mu = Math.sqrt(A.friction * B.friction);
+            let significant = false;
+            for (const m of ms) {
+              const rvA = pointVelocity(A, m.px, m.py), rvB = pointVelocity(B, m.px, m.py);
+              const rvx = rvB.x - rvA.x, rvy = rvB.y - rvA.y;
+              const vn = rvx * m.nx + rvy * m.ny;
+              const vt = Math.abs(-rvx * m.ny + rvy * m.nx);
+              if (-vn > wakeSpeed || vt * mu > wakeSpeed || m.depth > 0.1) {
+                significant = true;
+                break;
+              }
+            }
+            if (significant) {
+              if (A.asleep) wake(A, world);
+              if (B.asleep) wake(B, world);
+            }
+          }
+          const invA = A.fixed || A.asleep ? 0 : A.invMass;
+          const invB = B.fixed || B.asleep ? 0 : B.invMass;
+          if (invA + invB > 0) {
+            let maxApproach = 0;
+            let hitX = ms[0].px, hitY = ms[0].py;
+            for (const m of ms) {
+              const rvA = pointVelocity(A, m.px, m.py), rvB = pointVelocity(B, m.px, m.py);
+              const approach = -((rvB.x - rvA.x) * m.nx + (rvB.y - rvA.y) * m.ny);
+              if (approach > maxApproach) {
+                maxApproach = approach;
+                hitX = m.px;
+                hitY = m.py;
+              }
+            }
+            // Threshold 10: a firm knock. The domino finale strikes the primed TNT
+            // at ~11.6 — it must register, or the chain can never set it off.
+            if (maxApproach > 10) {
+              const prevA = peakImpact.get(A.id);
+              if (!prevA || maxApproach > prevA.speed) peakImpact.set(A.id, { speed: maxApproach, x: hitX, y: hitY });
+              const prevB = peakImpact.get(B.id);
+              if (!prevB || maxApproach > prevB.speed) peakImpact.set(B.id, { speed: maxApproach, x: hitX, y: hitY });
+            }
+          }
+          const share = 1 / ms.length;
+          for (const m of ms) resolveContact(world, A, B, m, share);
+        }
+      }
+      // Joints are solved 3x per contact iteration (9x per step): a chain of soft pin joints
+      // sags like a catenary otherwise — the bridge deck dropped a full unit in the first
+      // second under its own weight and the truck fell through. More iterations stiffen
+      // the constraint without raising the per-iteration gain (which pumps energy).
+      for (let ji = 0; ji < 3; ji++) {
+        for (const j of world.joints) {
+          if (!j.dead) solveJoint(world, j, subDt);
+        }
+      }
+    }
+  } while (remDt > 0);
+
+  // Impact damage, once per body per step at its peak approach speed, in
+  // deterministic body order.
+  if (peakImpact.size > 0) {
+    for (const b of world.bodies) {
+      const hit = peakImpact.get(b.id);
+      if (hit) damageBody(world, b, hit.speed * 6, hit.x, hit.y);
     }
   }
-  const seen = new Set();
-  const pairs = [];
-  for (const cell of grid.values()) {
-    for (let i = 0; i < cell.length; i++) {
-      for (let j = i + 1; j < cell.length; j++) {
-        const A = cell[i], B = cell[j];
-        if (A.dead || B.dead || (A.fixed && B.fixed)) continue;
-        const id = A.id < B.id ? `${A.id}:${B.id}` : `${B.id}:${A.id}`;
-        if (seen.has(id)) continue;
-        seen.add(id);
-        pairs.push([A, B]);
+
+  // Sleep evaluation, post-solver: judge stillness by NET motion over the whole step
+  // (displacement + rotation), which the solver has already had its chance to cancel,
+  // plus a loose instantaneous-speed cap so a body merely passing through a slow
+  // instant (pendulum apex) does not freeze mid-flight. 60 steps = 0.5 s of stillness.
+  if (dt > 0) {
+    for (const b of world.bodies) {
+      if (b.dead || b.fixed || b.asleep) continue;
+      if (b.motor && world.motorOn && (b.motor.power ?? 16) !== 0) {
+        b.sleepSteps = 0;
+        continue;
       }
-    }
-  }
-  for (let iter = 0; iter < 3; iter++) {
-    for (const [A, B] of pairs) {
-      if (A.dead || B.dead) continue;
-      const ms = collide(A, B);
-      if (ms) {
-        const share = 1 / ms.length;
-        for (const m of ms) resolveContact(world, A, B, m, share);
-        wake(A); wake(B);
+      const prev = prevPose.get(b.id);
+      if (!prev) {
+        b.sleepSteps = 0;
+        continue;
       }
-    }
-    // Joints are solved 3x per contact iteration (9x per step): a chain of soft pin joints
-    // sags like a catenary otherwise — the bridge deck dropped a full unit in the first
-    // second under its own weight and the truck fell through. More iterations stiffen
-    // the constraint without raising the per-iteration gain (which pumps energy).
-    for (let ji = 0; ji < 3; ji++) {
-      for (const j of world.joints) {
-        if (!j.dead) solveJoint(world, j);
+      // Judge stillness by NET motion over a trailing 30-step window, not per-step
+      // speed: this solver's resting contacts jitter at ~0.09 speed units with a
+      // one-step angular spike every ~10 steps, so every per-step metric stays
+      // permanently over any honest gate. Net motion cancels the oscillation: a
+      // jittering resting body nets ~0.07, a body genuinely creeping at 0.12 stays
+      // awake, and a pendulum at its apex still nets ~1.4 (it was somewhere else
+      // 30 steps ago), so the apex cannot freeze mid-swing. Two consecutive quiet
+      // windows (60 steps = 0.5 s) put the body to sleep.
+      if (!b._sleepRef) b._sleepRef = { x: prev.x, y: prev.y, angle: prev.angle, step: world.step };
+      const ref = b._sleepRef;
+      const instSpeed = Math.hypot(b.vx, b.vy) + Math.abs(b.av) * 0.5;
+      if (world.step - ref.step >= 30) {
+        const span = (world.step - ref.step) * dt;
+        const netSpeed = Math.hypot(b.x - ref.x, b.y - ref.y) / span + Math.abs(b.angle - ref.angle) / span * 0.5;
+        if (netSpeed < 0.1 && instSpeed < 0.5) {
+          b.sleepSteps += world.step - ref.step;
+          if (b.sleepSteps >= 60) {
+            b.asleep = true;
+            b.vx = 0;
+            b.vy = 0;
+            b.av = 0;
+          }
+        } else {
+          b.sleepSteps = 0;
+        }
+        b._sleepRef = { x: b.x, y: b.y, angle: b.angle, step: world.step };
       }
     }
   }
 
-  // Sweep dead bodies/joints out (renderer + later steps skip them anyway).
-  world.bodies = world.bodies.filter((b) => !b.dead || b._keepDead);
-  world.joints = world.joints.filter((j) => !j.dead);
-  // Bodies that left the arena sideways are removed (they fell off the world).
+  // Out-of-bounds sweep. Bodies that left the arena are removed (they fell off
+  // the world). Fixed bodies are NEVER swept: scenery placed outside the play
+  // bounds is still scenery. The sweep first wakes whatever the body rested on
+  // or hung from — at BOTH its current pose and its start-of-step pose, because
+  // a fast body may have left its island behind inside this one step — then
+  // kills the joints it leaves behind in this same step, so no orphan joint
+  // keeps solving against a body that no longer exists.
+  const swept = [];
   for (const b of world.bodies) {
-    if (!b.dead && (b.y < -8 || Math.abs(b.x) > world.bounds.w)) {
+    if (!b.dead && !b.fixed && (b.y < -8 || Math.abs(b.x) > world.bounds.w)) {
+      swept.push(b);
+    }
+  }
+  if (swept.length > 0) {
+    for (const b of swept) {
+      wake(b, world);
+      const prev = prevPose.get(b.id);
+      if (prev && (prev.x !== b.x || prev.y !== b.y || prev.angle !== b.angle)) {
+        const cx = b.x, cy = b.y, ca = b.angle;
+        b.x = prev.x; b.y = prev.y; b.angle = prev.angle;
+        wake(b, world);
+        b.x = cx; b.y = cy; b.angle = ca;
+      }
+    }
+    for (const b of swept) {
       b.dead = true;
       world.debris += 1;
     }
   }
+  for (const j of world.joints) {
+    if (j.dead) continue;
+    const a = findBody(world, j.a), b = findBody(world, j.b);
+    if (!a || !b) {
+      j.dead = true;
+      if (a && !a.fixed) wake(a, world);
+      if (b && !b.fixed) wake(b, world);
+    }
+  }
+  // Sweep dead bodies/joints out (renderer + later steps skip them anyway).
   world.bodies = world.bodies.filter((b) => !b.dead);
+  world.joints = world.joints.filter((j) => !j.dead);
   world.time += dt;
   world.step += 1;
 }
