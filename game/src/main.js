@@ -1,11 +1,10 @@
 // Tumbleforge — boot and the one loop: fixed 1/120 s steps, event fan-out (audio, popups,
-// slow-mo trigger), HUD refresh and the Three.js frame. ?shot=name&seed=N stages a screenshot
-// scene, renders it, and sets window.__shotReady instead of running the loop.
-import * as THREE from 'three';
+// slow-mo trigger), HUD refresh and the flat-illustration frame. ?shot=name&seed=N stages a
+// screenshot scene, renders it, and sets window.__shotReady instead of running the loop.
 import { addBody, addJoint, applyExplosion, bodyAt, contactManifold, stepWorld } from './physics.js';
 import { createGame, loadChallenge, setGravityPreset, spawnPreset, PARTS, driveCatapult } from './world.js';
 import { checkFeats, updateChallenge, CHALLENGES } from './modes.js';
-import { createRenderer, renderFrame } from './render3d.js';
+import { createRenderer, renderFrame } from './render2d.js';
 import { attachInput } from './input.js';
 import { createAudio } from './audio.js';
 import { addPopup, buildMenu, buildUI, refreshChallengePanel, showToast, updateHUD } from './ui.js';
@@ -42,28 +41,21 @@ export function createApp(opts = {}) {
   } catch (err) {
     const fb = document.getElementById('fallback');
     if (fb) fb.style.display = 'flex';
-    if (status) status.textContent = 'Tumbleforge needs WebGL.';
+    if (status) status.textContent = 'Tumbleforge could not start its canvas.';
     return { game, view: null, error: err };
   }
 
-  // Screen <-> world conversion through the renderer's camera (ray onto the z=0 plane).
-  const raycaster = new THREE.Raycaster();
+  // Screen <-> world conversion through the renderer's affine camera.
   function toWorld(px, py) {
     const rect = canvas.getBoundingClientRect();
-    const nx = ((px - rect.left) / rect.width) * 2 - 1;
-    const ny = -((py - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(new THREE.Vector2(nx, ny), view.camera);
-    const origin = raycaster.ray.origin;
-    const dir = raycaster.ray.direction;
-    if (Math.abs(dir.z) < 1e-6) return { x: 0, y: 10 };
-    const t = -origin.z / dir.z;
-    return { x: origin.x + dir.x * t, y: origin.y + dir.y * t };
+    const bx = ((px - rect.left) / rect.width) * canvas.width;
+    const by = ((py - rect.top) / rect.height) * canvas.height;
+    return view.screenToWorld(bx, by);
   }
-  const vec = new THREE.Vector3();
   function project(x, y) {
-    vec.set(x, y, 0).project(view.camera);
     const rect = canvas.getBoundingClientRect();
-    return { x: ((vec.x + 1) / 2) * rect.width, y: ((1 - vec.y) / 2) * rect.height };
+    const s = view.worldToScreen(x, y);
+    return { x: (s.x / canvas.width) * rect.width, y: (s.y / canvas.height) * rect.height };
   }
 
   function placePart(part, x, y, angle) {
