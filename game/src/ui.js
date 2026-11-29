@@ -277,7 +277,7 @@ export function updateHUD(game) {
   setText('tele-parts', String(bodies));
   setText('tele-joints', String(joints));
   setText('tele-ke', `${Math.round(ke).toLocaleString('en-US')} J`);
-  const stressPct = Math.round((game._maxJointStrain ?? 0) * 100);
+  const stressPct = Math.min(999, Math.round((game._maxJointStrain ?? 0) * 100));
   setText('tele-stress', `${stressPct}%`);
   // Budget remaining (economy): infinite in Free Play, dollars elsewhere.
   const remaining = (game.budget ?? Infinity) - (game.spent ?? 0);

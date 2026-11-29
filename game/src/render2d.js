@@ -393,13 +393,21 @@ function sceneCoast(ctx, view) {
   const crestY = (x) => { const t = (x + 52) / 104; return -2 + Math.pow(t, 2.1) * 30 + Math.sin(t * 5.2) * 0.9; };
   const crest = [];
   for (let x = -52; x <= 52; x += 4) crest.push([x, crestY(x)]);
+  // A second, darker swell rolling behind the main wave — depth, so the
+  // sea is more than one sheet (total-polish pass, panel convergence).
+  const backCrest = crest.map(([x, y]) => [x - 7, y - 3.2]);
+  poly(ctx, [...backCrest, [45, 0], [-59, 0]], 'rgba(10,52,78,0.5)');
+  line(ctx, backCrest, 'rgba(120,200,235,0.28)', 0.3);
   // The water BODY: filled from the crest all the way down to the floor —
   // a wave is a body of water, not a ribbon (the first v3 pass drew only a
-  // thin band under the crest and it read as a slide).
+  // thin band under the crest and it read as a slide). Deepened gradient:
+  // the pale translucent fill was the "glass slide" read — water must be
+  // visibly darker and denser than the sky behind it.
   const bodyPoly = [...crest, [52, 0], [-52, 0]];
   const wg = ctx.createLinearGradient(0, 26, 0, 0);
-  wg.addColorStop(0, 'rgba(80,185,215,0.46)');
-  wg.addColorStop(1, 'rgba(14,70,100,0.24)');
+  wg.addColorStop(0, 'rgba(70,168,205,0.55)');
+  wg.addColorStop(0.45, 'rgba(18,88,120,0.58)');
+  wg.addColorStop(1, 'rgba(4,30,50,0.78)');
   poly(ctx, bodyPoly, wg);
   // A luminous heart high in the wave's shoulder — the volume cue.
   glow(ctx, 30, 15, 13, 'rgba(130,225,255,1)', 0.20);
@@ -407,10 +415,14 @@ function sceneCoast(ctx, view) {
   const band = [...crest];
   for (let i = crest.length - 1; i >= 0; i--) band.push([crest[i][0] - 3.5, crest[i][1] - 5.5]);
   poly(ctx, band, 'rgba(130,215,245,0.16)');
-  for (let i = 0; i < 170; i++) {
+  // Bubbles INSIDE the water: clustered toward the crest, sizes on a
+  // power curve (many small, few large), low alpha — the old uniform
+  // scatter of mid-size dots read as polka/terrazzo, not foam.
+  for (let i = 0; i < 120; i++) {
     const bx = -50 + hash(i * 3 + 5) * 100;
-    const by = 0.3 + hash(i * 7 + 2) * Math.max(0.5, crestY(bx) - 0.9);
-    circle(ctx, bx, by + Math.sin(view.pulse * 1.3 + i * 1.7) * 0.25, 0.13 + hash(i * 11) * 0.38, `rgba(230,250,255,${0.16 + hash(i * 17) * 0.45})`);
+    const depth = Math.pow(hash(i * 7 + 2), 1.7) * Math.max(0.5, crestY(bx) - 1.2);
+    const by = Math.max(0.4, crestY(bx) - 0.7 - depth);
+    circle(ctx, bx, by + Math.sin(view.pulse * 1.3 + i * 1.7) * 0.25, 0.07 + Math.pow(hash(i * 11), 2.2) * 0.8, `rgba(230,250,255,${0.07 + hash(i * 17) * 0.26})`);
   }
   // Foam churn at the wave's base, where it meets the floor.
   for (let i = 0; i < 36; i++) {
@@ -420,9 +432,20 @@ function sceneCoast(ctx, view) {
   }
   line(ctx, crest, 'rgba(216,246,255,0.95)', 0.42);
   line(ctx, crest.map(([x, y]) => [x - 0.8, y - 1.1]), 'rgba(160,225,250,0.4)', 0.22);
-  for (let i = 0; i < 44; i++) {
+  // Crest foam: BROKEN clusters of flat ellipses + angular shards with
+  // gaps — never a dotted row of uniform circles along the lip.
+  for (let i = 0; i < 46; i++) {
+    if (hash(i * 23 + 4) < 0.22) continue;
     const bx = -50 + hash(i * 5 + 8) * 100;
-    circle(ctx, bx, crestY(bx) + 0.35 + hash(i * 3) * 0.5, 0.16 + hash(i * 7) * 0.3, 'rgba(255,255,255,0.75)');
+    const by = crestY(bx) + 0.3 + hash(i * 3) * 0.55;
+    const w = 0.35 + Math.pow(hash(i * 7), 1.6) * 1.5;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, w, w * 0.36, 0, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${0.28 + hash(i * 13) * 0.45})`;
+    ctx.fill();
+    if (hash(i * 29) < 0.4) {
+      poly(ctx, [[bx - w * 0.5, by - 0.1], [bx + w * 0.2, by + 0.28], [bx + w * 0.7, by - 0.16]], `rgba(255,255,255,${0.2 + hash(i * 31) * 0.3})`);
+    }
   }
   glow(ctx, 26, crestY(26), 10, 'rgba(120,220,255,1)', 0.30);
   // Shimmer streaks inside the wave body — broken light under the face.
@@ -520,6 +543,22 @@ function sceneFoundry(ctx, view) {
   // Crane hook hanging right.
   line(ctx, [[19.5, 23.4], [19.5, 14.5]], '#0d0714', 0.3);
   poly(ctx, [[18.9, 14.5], [20.1, 14.5], [19.9, 13.2], [19.1, 13.2]], '#0d0714');
+  // Mid-ground dressing (total-polish pass): the centre of the frame was
+  // an empty purple void — the props all lived at the edges. A pipe run
+  // with drops, a second hanging chain near centre, distant chimney
+  // silhouettes and a warm halo behind the pour fill the middle band.
+  ctx.fillStyle = 'rgba(13,7,20,0.55)';
+  for (const [cx, cw, ch] of [[-12, 2.2, 5], [2, 1.7, 4], [15, 2.6, 6]]) {
+    poly(ctx, [[cx, 24], [cx + cw, 24], [cx + cw, 24 - ch], [cx + cw * 0.7, 24 - ch - 1.1], [cx + cw * 0.3, 24 - ch - 1.1], [cx, 24 - ch]], 'rgba(13,7,20,0.55)');
+  }
+  ctx.fillStyle = '#0d0714';
+  ctx.fillRect(-14, 20.6, 30, 0.85);
+  ctx.fillRect(-6, 17.8, 0.7, 2.8);
+  ctx.fillRect(9, 18.6, 0.7, 2.0);
+  circle(ctx, -5.65, 17.7, 0.42, '#0d0714');
+  circle(ctx, 9.35, 18.5, 0.42, '#0d0714');
+  for (let i = 0; i < 7; i++) circle(ctx, 6.5 + Math.sin(i * 0.9) * 0.12, 22.8 - i * 0.55, 0.15, 'rgba(13,7,20,0.85)');
+  glow(ctx, -5, 13.5, 12, 'rgba(255,140,60,0.55)', 0.16);
   // A hanging chain beside the hook + floor props (barrels, ingot stack).
   for (let i = 0; i < 9; i++) circle(ctx, 13.5 + Math.sin(i * 0.9) * 0.12, 22.6 - i * 0.55, 0.16, 'rgba(13,7,20,0.9)');
   ctx.fillStyle = '#0d0714';
@@ -614,9 +653,26 @@ function sceneFoundry(ctx, view) {
   for (let x = -32; x <= 32; x += 4) line(ctx, [[x, 0], [x, -3]], '#8a7ab8', 0.07);
   ctx.restore();
   // Ash and slag texture on the foundry floor + two floor cracks.
-  speckleRect(ctx, -38, -3, 76, 3, 90, 717, 'rgba(0,0,0,0.40)', 'rgba(255,190,120,0.10)', 0.12);
+  speckleRect(ctx, -38, -3, 76, 3, 150, 717, 'rgba(0,0,0,0.40)', 'rgba(255,190,120,0.13)', 0.12);
   crack(ctx, 12, 0.02, 1.6, 733, 'rgba(0,0,0,0.45)', 0.12);
   crack(ctx, -18, 0.02, 1.3, 749, 'rgba(0,0,0,0.45)', 0.12, -1);
+  // Floor depth: large soft facet quads + warm light pools spilling from
+  // the two furnace mouths, so the slab is not one flat dark band.
+  for (const [fx, fw, fa] of [[-30, 13, 0.16], [-12, 15, 0.10], [6, 12, 0.14], [20, 14, 0.09]]) {
+    poly(ctx, [[fx, 0], [fx + fw, 0], [fx + fw - 2.5, -2.8], [fx + 2, -2.8]], `rgba(0,0,0,${fa})`);
+  }
+  for (const px of [-27, 25]) {
+    ctx.beginPath();
+    ctx.ellipse(px, 0.1, 5.5, 0.55, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,150,60,0.10)';
+    ctx.fill();
+  }
+  // Drifting embers across the middle band — small, seeded, slow.
+  for (let i = 0; i < 42; i++) {
+    const ex = -34 + hash(i * 7 + 3) * 68;
+    const ey = 2 + hash(i * 11 + 5) * 14 + Math.sin(view.pulse * 0.7 + i * 1.9) * 0.5;
+    circle(ctx, ex, ey, 0.05 + hash(i * 13) * 0.11, `rgba(255,${150 + Math.floor(hash(i * 17) * 70)},60,${0.22 + hash(i * 19) * 0.38})`);
+  }
   // Drifting embers.
   for (let i = 0; i < 40; i++) {
     const ex = -34 + hash(i * 5 + 1) * 68;
@@ -745,6 +801,16 @@ function sceneHighway(ctx, view) {
   fog.addColorStop(1, 'rgba(216,198,164,0)');
   ctx.fillStyle = fog;
   ctx.fillRect(-20 + Math.sin(view.pulse * 0.3) * 0.8, -6.4, 40, 3.2);
+  // A river thread on the gorge floor catching the sun — broken warm
+  // glints on dark water, so the bottom of the gorge is a place, not a
+  // void (total-polish pass).
+  ctx.fillStyle = 'rgba(10,22,32,0.65)';
+  ctx.fillRect(-17, -9, 34, 0.9);
+  for (let i = 0; i < 22; i++) {
+    const gx = -16 + hash(i * 7 + 21) * 31;
+    const gw = 0.7 + hash(i * 11) * 1.9;
+    line(ctx, [[gx, -8.45 + (hash(i * 13) - 0.5) * 0.3], [gx + gw, -8.45 + (hash(i * 17) - 0.5) * 0.3]], `rgba(255,196,110,${0.14 + hash(i * 19) * 0.3})`, 0.13);
+  }
   // Dust motes drifting in the light.
   for (let i = 0; i < 26; i++) {
     const dx = -34 + hash(i * 3 + 5) * 68 + Math.sin(view.pulse * 0.22 + i) * 0.7;
@@ -1278,8 +1344,20 @@ function drawJoints(view, game) {
     const bx = b.x + (j.bx || 0), by = b.y + (j.by || 0);
     const len = Math.hypot(bx - ax, by - ay);
     let rest = view._rest.get(j.id);
-    if (rest === undefined) { rest = len; view._rest.set(j.id, rest); }
-    const strain = rest > 1e-6 ? Math.abs(len - rest) / rest : 0;
+    // Warm-up: for a joint's first 2.5 s, keep re-adopting its rest
+    // length while its bodies settle — a rest length captured mid-settle
+    // made the strain ratio explode (the Yard gauge showed >100000%).
+    // Never adopt a near-zero length either. (Display metric only;
+    // physics is untouched.)
+    if (!view._restBirth) view._restBirth = new Map();
+    const nowMs = performance.now();
+    let birth = view._restBirth.get(j.id);
+    if (birth === undefined) { birth = nowMs; view._restBirth.set(j.id, birth); }
+    if (rest === undefined || nowMs - birth < 2500) {
+      if (len < 0.05) continue;
+      rest = len; view._rest.set(j.id, rest);
+    }
+    const strain = Math.min(9.99, rest > 1e-6 ? Math.abs(len - rest) / rest : 0);
     if (strain > game._maxJointStrain) game._maxJointStrain = strain;
     let color = j.kind === 'rope' ? '#f5d79c' : j.kind === 'spring' ? '#62e8ff' : '#a8bdd4';
     if (mode === 'blueprint') color = '#bfe3ff';
@@ -1331,6 +1409,12 @@ function drawZones(view, game) {
     if (z.kind === 'hline') {
       line(ctx, [[z.x0, z.y], [z.x1, z.y]], 'rgba(24,18,6,0.55)', 0.30, [0.85, 0.5]);
       line(ctx, [[z.x0, z.y], [z.x1, z.y]], color, 0.16, [0.85, 0.5]);
+      // End ticks: the guide reads as a measured target bracket, not a
+      // ruler line ruled across the scene (total-polish pass).
+      line(ctx, [[z.x0, z.y - 0.55], [z.x0, z.y + 0.55]], 'rgba(24,18,6,0.55)', 0.30);
+      line(ctx, [[z.x0, z.y - 0.55], [z.x0, z.y + 0.55]], color, 0.16);
+      line(ctx, [[z.x1, z.y - 0.55], [z.x1, z.y + 0.55]], 'rgba(24,18,6,0.55)', 0.30);
+      line(ctx, [[z.x1, z.y - 0.55], [z.x1, z.y + 0.55]], color, 0.16);
       ctx.globalAlpha = 1;
       label(view, (z.x0 + z.x1) / 2, z.y + 1.05, z.label, { color });
     } else if (z.kind === 'vline') {
