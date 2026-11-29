@@ -221,119 +221,82 @@ function groundBand(ctx, y0, color, edgeColor) {
 }
 
 function sceneCoast(ctx, view) {
-  skyGrad(ctx, '#082a44', '#14586e', '#7fb5a8', 42, -3);
-  // Hero: the low sun and its halo over the water.
-  glow(ctx, 17, 15.5, 11, 'rgba(255,236,170,0.85)', 0.55);
-  circle(ctx, 17, 15.5, 3.6, '#fdf3cf');
-  cloud(ctx, -12, 15, 1.1, '#e8f4f2');
-  cloud(ctx, -22, 12.5, 0.8, '#dcefec', 0.8);
-  cloud(ctx, 26, 19, 0.9, '#e8f4f2', 0.85);
-  // Island silhouette with a windswept tree (left).
-  poly(ctx, [[-46, 0], [-40, 2.6], [-30, 3.4], [-20, 2.2], [-14, 0]], '#0b2c3a');
-  poly(ctx, [[-27.4, 3.2], [-26.9, 6.4], [-26.3, 3.2]], '#0b2c3a');
-  for (const [dx, dy, r] of [[-24.6, 7.0, 1.5], [-23.2, 6.4, 1.1], [-26.2, 7.3, 1.0]]) circle(ctx, dx, dy, r, '#0e3a2e');
-  // THE WAVE: one huge sweeping crest, Tidewright-style, foam edge + bubbles.
-  const wave = [];
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24;
-    const x = 6 + t * 46;
-    const y = 1.5 + Math.pow(t, 1.6) * 15 + Math.sin(t * 9) * 0.35;
-    wave.push([x, y]);
-  }
-  const wg = ctx.createLinearGradient(0, 18, 0, 0);
-  wg.addColorStop(0, '#2b93a4');
-  wg.addColorStop(1, '#0d4258');
-  ctx.beginPath();
-  ctx.moveTo(6, -3);
-  for (const [x, y] of wave) ctx.lineTo(x, y);
-  ctx.lineTo(52, -3);
-  ctx.closePath();
-  ctx.fillStyle = wg;
-  ctx.fill();
-  ctx.beginPath();
-  wave.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.strokeStyle = '#eafcff';
-  ctx.lineWidth = 0.34;
-  ctx.stroke();
+  // NIGHT SEA + THE WAVE — the Tidewright recipe taken literally: a dark
+  // teal world, ONE enormous translucent wave wall sweeping across most of
+  // the frame, a bright crest line, and bubbles by the hundred as texture.
+  // The rocket stands small at the wave's base; the wave is the picture.
+  skyGrad(ctx, '#020a14', '#062840', '#0a4258');
   for (let i = 0; i < 46; i++) {
-    const bx = 10 + hash(i * 3 + 1) * 40;
-    const by = 1 + hash(i * 7 + 2) * (2 + Math.pow((bx - 6) / 46, 1.6) * 13);
-    const br = 0.22 + hash(i * 13 + 5) * 0.5;
-    const bob = Math.sin(view.pulse * 0.9 + i * 1.7) * 0.3;
-    circle(ctx, bx, by + bob, br, 'rgba(234,252,255,0.5)');
+    const sx = -50 + hash(i * 3 + 2) * 100;
+    const sy = 15 + hash(i * 7 + 1) * 16;
+    circle(ctx, sx, sy, 0.09 + hash(i) * 0.1, `rgba(255,255,255,${0.25 + hash(i * 13) * 0.5})`);
   }
-  // Inner crest highlight on the wave + a distant sailboat on the horizon.
-  ctx.beginPath();
-  wave.forEach(([x, y], i) => (i ? ctx.lineTo(x, y - 1.6) : ctx.moveTo(x, y - 1.6)));
-  ctx.strokeStyle = 'rgba(127,212,222,0.45)';
-  ctx.lineWidth = 0.5;
-  ctx.stroke();
-  poly(ctx, [[-10.5, 4.6], [-5.5, 4.6], [-6.3, 3.7], [-9.7, 3.7]], '#5e3a1a');
-  poly(ctx, [[-8.1, 4.6], [-8.1, 7.8], [-5.9, 4.8]], '#f4f8f8');
-  poly(ctx, [[-8.4, 4.6], [-8.4, 7.0], [-10.1, 4.8]], '#ffb347');
-  // Sea in front, then the pad the rocket stands on.
-  ctx.fillStyle = '#0f4a5e';
-  ctx.fillRect(-52, -3.2, 58, 3.4);
-  for (let i = 0; i < 12; i++) {
-    const dx = -46 + i * 4.4 + Math.sin(view.pulse * 0.6 + i) * 0.4;
-    line(ctx, [[dx, 0.9 + (i % 3) * 0.5], [dx + 1.8, 0.9 + (i % 3) * 0.5]], 'rgba(160,220,230,0.35)', 0.16);
+  glow(ctx, -31, 18, 7, 'rgba(190,230,255,1)', 0.5);
+  circle(ctx, -31, 18, 2.4, '#e8f6ff');
+  circle(ctx, -31.8, 18.7, 0.5, 'rgba(160,200,225,0.6)');
+  const crestY = (x) => { const t = (x + 52) / 104; return -2 + Math.pow(t, 2.1) * 30 + Math.sin(t * 5.2) * 0.9; };
+  const crest = [];
+  for (let x = -52; x <= 52; x += 4) crest.push([x, crestY(x)]);
+  const wall = [...crest];
+  for (let i = crest.length - 1; i >= 0; i--) wall.push([crest[i][0] - 3.5, crest[i][1] - 5.5]);
+  const wg = ctx.createLinearGradient(0, 26, 0, -4);
+  wg.addColorStop(0, 'rgba(70,175,205,0.40)');
+  wg.addColorStop(1, 'rgba(16,80,110,0.30)');
+  poly(ctx, wall, wg);
+  for (let i = 0; i < 130; i++) {
+    const bx = -50 + hash(i * 3 + 5) * 100;
+    const by = crestY(bx) - 0.6 - hash(i * 7 + 2) * 8.5;
+    if (by < 0.3) continue;
+    circle(ctx, bx, by + Math.sin(view.pulse * 1.3 + i * 1.7) * 0.25, 0.13 + hash(i * 11) * 0.38, `rgba(230,250,255,${0.16 + hash(i * 17) * 0.45})`);
   }
-  groundBand(ctx, 0, '#0f4a5e', '#ffc65c');
-  poly(ctx, [[-1.9, 0], [-1.9, 3.3], [-1.35, 3.3], [-1.35, 0]], '#cfe3ea');
-  poly(ctx, [[1.35, 0], [1.35, 3.3], [1.9, 3.3], [1.9, 0]], '#cfe3ea');
-  line(ctx, [[-2.3, 3.3], [2.3, 3.3]], '#cfe3ea', 0.3);
+  line(ctx, crest, 'rgba(216,246,255,0.95)', 0.42);
+  line(ctx, crest.map(([x, y]) => [x - 0.8, y - 1.1]), 'rgba(160,225,250,0.4)', 0.22);
+  for (let i = 0; i < 44; i++) {
+    const bx = -50 + hash(i * 5 + 8) * 100;
+    circle(ctx, bx, crestY(bx) + 0.35 + hash(i * 3) * 0.5, 0.16 + hash(i * 7) * 0.3, 'rgba(255,255,255,0.75)');
+  }
+  glow(ctx, 26, crestY(26), 10, 'rgba(120,220,255,1)', 0.30);
+  poly(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], '#03141f');
+  groundBand(ctx, 0, '#04141d', 'rgba(140,220,255,0.55)');
+  for (let x = -30; x <= 30; x += 4) line(ctx, [[x, 0.07], [x + 2, 0.07]], 'rgba(255,180,80,0.55)', 0.13);
 }
-
 function sceneDesert(ctx, view) {
-  skyGrad(ctx, '#5e1f0e', '#c65a1e', '#f7b733', 42, -3);
-  // Hero: the giant sun, dead centre of the range.
-  glow(ctx, 10, 9.5, 15, 'rgba(255,190,80,0.8)', 0.5);
-  circle(ctx, 10, 9.5, 6.6, '#ffedb0');
-  circle(ctx, 10, 9.5, 8.6, null, 'rgba(255,237,176,0.35)', 0.22);
-  cloud(ctx, -18, 13, 0.9, '#ffce8a', 0.4);
-  cloud(ctx, 24, 15, 1.1, '#ffce8a', 0.32);
-  // Flat-topped mesas on the horizon — the desert's back layer.
-  ctx.save();
-  ctx.globalAlpha = 0.8;
-  poly(ctx, [[-40, 0], [-40, 5.6], [-36.5, 6.7], [-23, 6.7], [-19.5, 5.6], [-19.5, 0]], '#c9853f');
-  poly(ctx, [[-36.5, 6.7], [-23, 6.7], [-24.5, 5.8], [-35, 5.8]], '#e0aa5e');
-  poly(ctx, [[30, 0], [30, 4.0], [33, 4.9], [42, 4.9], [44.5, 4.0], [44.5, 0]], '#c9853f');
-  ctx.restore();
-  // Dune layers.
-  const dune = (base, amp, color) => {
-    ctx.beginPath();
-    ctx.moveTo(-52, -3);
-    for (let x = -52; x <= 52; x += 4) ctx.lineTo(x, base + Math.sin(x * 0.11 + base) * amp);
-    ctx.lineTo(52, -3);
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-  };
-  dune(2.4, 0.7, '#b3541e');
-  dune(1.0, 0.5, '#8a3d14');
-  // Cacti + rocks silhouettes.
-  const cactus = (x, s) => {
-    ctx.fillStyle = '#2e1a0c';
-    ctx.fillRect(x - 0.28 * s, 0, 0.56 * s, 3.4 * s);
-    ctx.fillRect(x - 1.05 * s, 1.9 * s, 0.42 * s, 1.1 * s);
-    ctx.fillRect(x - 1.05 * s, 2.6 * s, 1.05 * s, 0.4 * s);
-    ctx.fillRect(x + 0.63 * s, 1.4 * s, 0.42 * s, 1.3 * s);
-    ctx.fillRect(x, 2.3 * s, 1.05 * s, 0.4 * s);
-  };
-  cactus(-21, 1); cactus(25.5, 0.8); cactus(33, 0.6);
-  for (const [x, r] of [[-9, 0.8], [19, 0.6], [-30, 1.0]]) {
-    ctx.beginPath();
-    ctx.arc(x, 0.1, r, Math.PI, 0);
-    ctx.fillStyle = '#5e2a0e';
-    ctx.fill();
-  }
-  groundBand(ctx, 0, '#6e2f10', '#f7b733');
+  // DUSK SILHOUETTES — the pack's sunset-factory recipe: a warm gradient
+  // sky, ONE giant low sun, and everything on the ground reduced to black
+  // silhouette. No clip-art: the land is a single dark shape against light.
+  skyGrad(ctx, '#150826', '#3d1030', '#8a3a14');
   for (let i = 0; i < 26; i++) {
-    const x = -48 + hash(i * 3) * 96;
-    circle(ctx, x, 0.6 + hash(i * 7) * 2.2, 0.07, 'rgba(255,220,150,0.5)');
+    const sx = -50 + hash(i * 3 + 4) * 100;
+    const sy = 19 + hash(i * 7 + 6) * 13;
+    circle(ctx, sx, sy, 0.08 + hash(i) * 0.09, `rgba(255,255,255,${0.2 + hash(i * 11) * 0.4})`);
+  }
+  glow(ctx, 15, 6.5, 17, 'rgba(255,160,60,1)', 0.55);
+  const sg = ctx.createRadialGradient(15, 6.5, 1, 15, 6.5, 7.6);
+  sg.addColorStop(0, '#ffedb5');
+  sg.addColorStop(0.7, '#ffc65c');
+  sg.addColorStop(1, '#ff9a3c');
+  circle(ctx, 15, 6.5, 7.5, sg);
+  poly(ctx, [[-52, 0], [-52, 3.2], [-38, 3.2], [-36.5, 5.6], [-24, 5.6], [-22.5, 3.4], [-12, 3.4], [-10, 0]], '#1c0b16');
+  poly(ctx, [[24, 0], [26, 4.4], [38, 4.4], [39.5, 6.8], [47, 6.8], [48.5, 0]], '#1c0b16');
+  groundBand(ctx, 0, '#12060d', 'rgba(255,170,90,0.4)');
+  const cactus = (x, s) => {
+    ctx.fillStyle = '#0d0409';
+    ctx.fillRect(x - 0.32 * s, 0, 0.64 * s, 3.4 * s);
+    ctx.fillRect(x - 1.15 * s, 1.5 * s, 0.5 * s, 1.5 * s);
+    ctx.fillRect(x - 1.15 * s, 2.55 * s, 1.05 * s, 0.45 * s);
+    ctx.fillRect(x + 0.65 * s, 1.9 * s, 0.5 * s, 1.1 * s);
+    ctx.fillRect(x + 0.1 * s, 2.55 * s, 1.05 * s, 0.45 * s);
+  };
+  cactus(-27, 1.15); cactus(30.5, 0.9); cactus(-38, 0.8);
+  for (const [rx, rs] of [[-19, 1.1], [24, 0.8], [36, 1.3], [-33, 0.7]]) {
+    poly(ctx, [[rx - rs, 0], [rx - rs * 0.3, rs * 0.75], [rx + rs * 0.5, rs * 0.6], [rx + rs, 0]], '#0d0409');
+  }
+  for (let i = 0; i < 26; i++) {
+    const dx = -46 + hash(i * 5 + 2) * 92;
+    const dy = 0.6 + hash(i * 9 + 1) * 7 + Math.sin(view.pulse * 0.6 + i * 2.2) * 0.3;
+    circle(ctx, dx, dy, 0.08 + hash(i * 3) * 0.09, 'rgba(255,190,110,0.5)');
   }
 }
-
 function sceneFoundry(ctx, view) {
   skyGrad(ctx, '#120b26', '#3d1c3e', '#a03c26', 42, -3);
   glow(ctx, -20, 4, 26, 'rgba(255,120,50,0.5)', 0.35);
@@ -413,14 +376,32 @@ function sceneFoundry(ctx, view) {
   ctx.fillStyle = fg;
   ctx.fill();
   glow(ctx, 25, 2.2, 4.5, 'rgba(255,140,50,0.9)', 0.45);
+  // Second furnace (left), smaller — the back wall reads as a foundry row.
+  poly(ctx, [[-30.5, 0], [-30.5, 7.5], [-28.9, 7.5], [-28.9, 11], [-25.1, 11], [-25.1, 7.5], [-23.5, 7.5], [-23.5, 0]], '#0d0714');
+  ctx.beginPath();
+  ctx.moveTo(-29.2, 0);
+  ctx.lineTo(-29.2, 3.6);
+  ctx.arc(-27, 3.6, 2.2, Math.PI, 0);
+  ctx.lineTo(-24.8, 0);
+  ctx.closePath();
+  ctx.fillStyle = fg;
+  ctx.fill();
+  glow(ctx, -27, 1.8, 4, 'rgba(255,140,50,0.9)', 0.4);
   // Floor slab with a faint blueprint grid.
   groundBand(ctx, 0, '#1c1428', '#0d0714');
+  ctx.save();
+  ctx.globalAlpha = 0.20;
+  ctx.beginPath();
+  ctx.ellipse(-3.6, 0.12, 6.5, 0.7, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff9a3c';
+  ctx.fill();
+  ctx.restore();
   ctx.save();
   ctx.globalAlpha = 0.16;
   for (let x = -32; x <= 32; x += 4) line(ctx, [[x, 0], [x, -3]], '#8a7ab8', 0.07);
   ctx.restore();
   // Drifting embers.
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 40; i++) {
     const ex = -34 + hash(i * 5 + 1) * 68;
     const ey = ((hash(i * 9 + 3) * 14 + view.pulse * (0.25 + hash(i) * 0.4)) % 15);
     circle(ctx, ex + Math.sin(view.pulse * 0.7 + i) * 0.5, ey, 0.09 + hash(i * 3) * 0.08, 'rgba(255,170,80,0.75)');
@@ -428,27 +409,27 @@ function sceneFoundry(ctx, view) {
 }
 
 function sceneHighway(ctx, view) {
-  skyGrad(ctx, '#5ea4e0', '#a8d2f2', '#e8f6fd', 42, -3);
-  circle(ctx, -15, 17.5, 2.7, '#fff6d8');
-  glow(ctx, -15, 17.5, 7, 'rgba(255,246,200,0.8)', 0.4);
-  cloud(ctx, -4, 15, 1.2, '#ffffff');
-  cloud(ctx, 14, 18, 0.9, '#ffffff', 0.9);
-  cloud(ctx, 27, 13.5, 0.75, '#ffffff', 0.85);
-  cloud(ctx, -28, 19, 0.8, '#ffffff', 0.7);
-  // Far mountain layer (pale, snow-capped) — depth behind the hills.
-  ctx.save();
-  ctx.globalAlpha = 0.75;
-  poly(ctx, [[-52, 5], [-38, 12.5], [-30, 8], [-20, 13.5], [-10, 6.5], [2, 11], [12, 6], [24, 12], [34, 7.5], [44, 11], [52, 6], [52, -3], [-52, -3]], '#a8c8e0');
-  for (const [x, y] of [[-38, 12.5], [-20, 13.5], [24, 12]]) {
-    poly(ctx, [[x - 1.7, y - 1.6], [x, y], [x + 1.7, y - 1.6], [x + 0.5, y - 2.1], [x - 0.6, y - 1.9]], '#ffffff');
+  // NIGHT GORGE — same geometry as the daylight version, values rebuilt on
+  // the pack recipe: near-black silhouettes, and the waterfall as the one
+  // luminous hero, glowing in the dark chasm between the cliff faces.
+  skyGrad(ctx, '#040d1a', '#0a2438', '#123a4d', 42, -3);
+  for (let i = 0; i < 42; i++) {
+    const sx = -50 + hash(i * 3 + 7) * 100;
+    const sy = 14 + hash(i * 7 + 3) * 17;
+    circle(ctx, sx, sy, 0.08 + hash(i) * 0.09, `rgba(255,255,255,${0.22 + hash(i * 13) * 0.45})`);
   }
-  // Far canyon wall centred on the gap — the waterfall's source. It sits in
-  // the faded far layer so the falls read as distant, behind the bridge.
-  poly(ctx, [[-6.2, 4.2], [-4.6, 10.4], [-1.2, 11.3], [2.6, 10.7], [5.4, 4.2]], '#8fb8c9');
-  line(ctx, [[-5.2, 8.2], [4.4, 8.6]], 'rgba(70,100,110,0.5)', 0.14);
-  line(ctx, [[-5.8, 6.1], [5.0, 6.4]], 'rgba(70,100,110,0.5)', 0.14);
+  circle(ctx, -15, 17.5, 2.7, '#e8f6ff');
+  glow(ctx, -15, 17.5, 7, 'rgba(190,230,255,0.8)', 0.35);
+  ctx.save();
+  ctx.globalAlpha = 0.85;
+  poly(ctx, [[-52, 5], [-38, 12.5], [-30, 8], [-20, 13.5], [-10, 6.5], [2, 11], [12, 6], [24, 12], [34, 7.5], [44, 11], [52, 6], [52, -3], [-52, -3]], '#0d2736');
+  for (const [x, y] of [[-38, 12.5], [-20, 13.5], [24, 12]]) {
+    poly(ctx, [[x - 1.7, y - 1.6], [x, y], [x + 1.7, y - 1.6], [x + 0.5, y - 2.1], [x - 0.6, y - 1.9]], 'rgba(200,230,245,0.45)');
+  }
+  poly(ctx, [[-6.2, 4.2], [-4.6, 10.4], [-1.2, 11.3], [2.6, 10.7], [5.4, 4.2]], '#14384a');
+  line(ctx, [[-5.2, 8.2], [4.4, 8.6]], 'rgba(150,210,240,0.28)', 0.14);
+  line(ctx, [[-5.8, 6.1], [5.0, 6.4]], 'rgba(150,210,240,0.28)', 0.14);
   ctx.restore();
-  // Hills, back then front.
   const hills = (base, amp, color, seed) => {
     ctx.beginPath();
     ctx.moveTo(-52, -3);
@@ -458,19 +439,12 @@ function sceneHighway(ctx, view) {
     ctx.fillStyle = color;
     ctx.fill();
   };
-  hills(4.6, 1.1, '#7fae5c', 2);
-  hills(1.8, 0.8, '#4e7d3a', 5);
-  groundBand(ctx, 0, '#3d6128', '#2c4a1e');
-  // THE WATERFALL, drawn to be unmistakable: water pours over a rock lip at
-  // the top of the gorge, falls with animated flow streaks, bursts into foam
-  // and mist, and lands in a pool that streams away along the gorge floor.
-  // The gorge interior: a dark chasm between the road ends, so the pool and
-  // stream sit IN the gorge instead of printed on the grass. (Composition
-  // fix: a green mound in the gap read as a hill with a towel hung on it,
-  // and the pool floated on the flat ground band.)
+  hills(4.6, 1.1, '#0a2019', 2);
+  hills(1.8, 0.8, '#061510', 5);
+  groundBand(ctx, 0, '#07130c', 'rgba(150,220,180,0.30)');
   const cg = ctx.createLinearGradient(0, 4.35, 0, -6);
-  cg.addColorStop(0, '#33523f');
-  cg.addColorStop(1, '#14231b');
+  cg.addColorStop(0, '#0e2a20');
+  cg.addColorStop(1, '#040e08');
   ctx.beginPath();
   ctx.moveTo(-7, 4.35);
   ctx.lineTo(7, 4.35);
@@ -479,9 +453,8 @@ function sceneHighway(ctx, view) {
   ctx.closePath();
   ctx.fillStyle = cg;
   ctx.fill();
-  // The notch shadow where the water exits the far canyon wall.
-  poly(ctx, [[-2.0, 10.35], [1.4, 10.35], [1.15, 9.4], [-1.8, 9.4]], '#46655a');
-  // Water body with wavy (never straight) edges.
+  poly(ctx, [[-2.0, 10.35], [1.4, 10.35], [1.15, 9.4], [-1.8, 9.4]], '#1d3a30');
+  glow(ctx, -0.3, 5.5, 8.5, 'rgba(140,220,255,1)', 0.32);
   const wEdge = (side, ph) => {
     const pts = [];
     for (let y = 10.3; y >= 0.1; y -= 0.8) pts.push([side + Math.sin(y * 1.25 + ph) * 0.15, y]);
@@ -489,15 +462,14 @@ function sceneHighway(ctx, view) {
   };
   const left = wEdge(-1.75, 0), right = wEdge(1.15, 2.1);
   const wg = ctx.createLinearGradient(0, 10.3, 0, 0);
-  wg.addColorStop(0, '#dff6ff');
-  wg.addColorStop(1, '#8fd0f2');
+  wg.addColorStop(0, '#eafcff');
+  wg.addColorStop(1, '#9fdcf7');
   ctx.beginPath();
   left.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
   ctx.closePath();
   ctx.fillStyle = wg;
   ctx.fill();
-  // Flow streaks sliding downward (dash offset follows the pulse).
   ctx.save();
   ctx.setLineDash([1.7, 2.3]);
   ctx.lineDashOffset = -view.pulse * 7;
@@ -507,7 +479,6 @@ function sceneHighway(ctx, view) {
     line(ctx, pts, 'rgba(255,255,255,0.65)', 0.17);
   }
   ctx.restore();
-  // Foam burst + drifting mist at the impact.
   glow(ctx, -0.3, 0.7, 4.0, 'rgba(190,235,255,0.85)', 0.45);
   for (let i = 0; i < 8; i++) {
     const fx = -0.3 + (hash(i * 7) - 0.5) * 2.7;
@@ -518,10 +489,9 @@ function sceneHighway(ctx, view) {
     const my = 1.1 + ((view.pulse * 0.55 + i * 1.3) % 2.4);
     circle(ctx, -0.3 + Math.sin(view.pulse * 0.8 + i * 2.4) * 0.7, my, 0.85 + i * 0.3, `rgba(255,255,255,${0.20 - (my - 1.1) * 0.06})`);
   }
-  // Pool + ripples + the stream running off along the gorge floor.
   ctx.beginPath();
   ctx.ellipse(-0.4, -0.5, 3.6, 0.85, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(168,220,242,0.85)';
+  ctx.fillStyle = 'rgba(160,228,255,0.95)';
   ctx.fill();
   for (let i = 0; i < 2; i++) {
     const rr = 1 + ((view.pulse * 0.7 + i * 0.9) % 1.8);
@@ -531,141 +501,147 @@ function sceneHighway(ctx, view) {
     ctx.lineWidth = 0.09;
     ctx.stroke();
   }
-  // Gorge cliff faces under the road ends: strata + cracks, so the gap is a
-  // rocky gorge and not a void between two slabs.
   for (const s of [-1, 1]) {
     const x0 = s * 7, x1 = s * 4.4;
-    poly(ctx, [[x0, 4.35], [x1, 3.4], [s * 5.1, 0.5], [s * 4.2, -3.2], [x0, -3.2]], '#7d6a52');
-    for (const sy of [2.4, 0.9, -0.8]) line(ctx, [[s * 6.8, sy + 0.7], [s * 4.6, sy]], 'rgba(60,48,32,0.4)', 0.13);
-    line(ctx, [[s * 5.9, 3.2], [s * 5.4, 1.4], [s * 5.8, 0.2]], 'rgba(60,48,32,0.45)', 0.11);
+    poly(ctx, [[x0, 4.35], [x1, 3.4], [s * 5.1, 0.5], [s * 4.2, -3.2], [x0, -3.2]], '#2a2016');
+    line(ctx, [[x0, 4.35], [x1, 3.4]], 'rgba(210,240,255,0.4)', 0.12);
+    for (const sy of [2.4, 0.9, -0.8]) line(ctx, [[s * 6.8, sy + 0.7], [s * 4.6, sy]], 'rgba(0,0,0,0.45)', 0.13);
+    line(ctx, [[s * 5.9, 3.2], [s * 5.4, 1.4], [s * 5.8, 0.2]], 'rgba(0,0,0,0.5)', 0.11);
   }
-  // Trees (trunk + triple canopy) on the hills, grass tufts at the cliff tops.
   const tree = (x, y, s) => {
-    ctx.fillStyle = '#5d4630';
+    ctx.fillStyle = '#050a06';
     ctx.fillRect(x - 0.14 * s, y, 0.28 * s, 1.1 * s);
-    for (const [dx, dy, r] of [[0, 1.9, 1.15], [-0.85, 1.35, 0.8], [0.85, 1.35, 0.8]]) circle(ctx, x + dx * s, y + dy * s, r * s, '#3c662c');
+    for (const [dx, dy, r] of [[0, 1.9, 1.15], [-0.85, 1.35, 0.8], [0.85, 1.35, 0.8]]) circle(ctx, x + dx * s, y + dy * s, r * s, '#0d2414');
   };
   tree(-26, 3.6, 1.1); tree(-19, 2.9, 0.85); tree(21, 3.2, 1.0); tree(29, 2.7, 0.8); tree(36, 3.4, 0.95);
-  ctx.strokeStyle = '#3c662c';
-  ctx.lineWidth = 0.09;
   for (const gx of [-9.5, -8.2, 8.4, 9.8, -24, 17]) {
     const gy = gx === -9.5 || gx === -8.2 || gx === 8.4 || gx === 9.8 ? 4.35 : 3.1;
-    for (const o of [-0.3, 0, 0.3]) line(ctx, [[gx + o, gy], [gx + o * 1.7, gy + 0.55]], '#3c662c', 0.09);
+    for (const o of [-0.3, 0, 0.3]) line(ctx, [[gx + o, gy], [gx + o * 1.7, gy + 0.55]], '#14351d', 0.09);
   }
-  // The stream, on top of the ground band, flowing out of the pool.
   ctx.save();
-  ctx.globalAlpha = 0.5;
-  poly(ctx, [[-3.9, -1.1], [3.1, -1.1], [7.5, -3.2], [-8.5, -3.2]], '#8fd0f2');
+  ctx.globalAlpha = 0.6;
+  poly(ctx, [[-3.9, -1.1], [3.1, -1.1], [7.5, -3.2], [-8.5, -3.2]], '#9fdcf7');
   ctx.restore();
 }
-
 function sceneRoom(ctx, view) {
-  ctx.fillStyle = '#6d4a2f';
+  // NIGHT ROOM — deep plum walls, and the window's moonlight as the hero:
+  // pale panes plus a shaft of light slanting across the floor the dominoes
+  // run over. The warm lamp stays as the second, smaller light.
+  ctx.fillStyle = '#22101c';
   ctx.fillRect(-52, -3, 104, 45);
-  ctx.fillStyle = '#54371f';
+  ctx.fillStyle = '#180a14';
   ctx.fillRect(-52, 0, 104, 3.4);
-  line(ctx, [[-52, 3.4], [52, 3.4]], '#7d5a36', 0.22);
-  // Window with curtains (right) — the room's light source.
-  glow(ctx, 20, 11, 8, 'rgba(255,240,200,0.55)', 0.35);
-  ctx.fillStyle = '#3c2716';
+  line(ctx, [[-52, 3.4], [52, 3.4]], '#3d2030', 0.22);
+  glow(ctx, 20, 11, 9, 'rgba(170,215,255,0.6)', 0.4);
+  ctx.fillStyle = '#120a10';
   ctx.fillRect(15.6, 6.6, 8.8, 8.8);
-  ctx.fillStyle = '#cfdde8';
+  ctx.fillStyle = '#b9d6ee';
   ctx.fillRect(16.2, 7.2, 7.6, 7.6);
-  line(ctx, [[20, 7.2], [20, 14.8]], '#3c2716', 0.3);
-  line(ctx, [[16.2, 11], [23.8, 11]], '#3c2716', 0.3);
-  poly(ctx, [[15.2, 6.4], [16.6, 6.4], [16.6, 15.6], [15.2, 15.6]], '#7a2e22');
-  poly(ctx, [[23.4, 6.4], [24.8, 6.4], [24.8, 15.6], [23.4, 15.6]], '#7a2e22');
-  // Door (left), picture frames, bookshelf.
-  ctx.fillStyle = '#4a2f1a';
+  circle(ctx, 21.9, 13.2, 0.85, '#eaf6ff');
+  line(ctx, [[20, 7.2], [20, 14.8]], '#120a10', 0.3);
+  line(ctx, [[16.2, 11], [23.8, 11]], '#120a10', 0.3);
+  poly(ctx, [[15.2, 6.4], [16.6, 6.4], [16.6, 15.6], [15.2, 15.6]], '#4a1626');
+  poly(ctx, [[23.4, 6.4], [24.8, 6.4], [24.8, 15.6], [23.4, 15.6]], '#4a1626');
+  ctx.save();
+  ctx.globalAlpha = 0.10;
+  poly(ctx, [[16.2, 7.2], [23.8, 7.2], [31, 0], [7, 0]], '#b9d6ee');
+  ctx.restore();
+  for (let i = 0; i < 16; i++) {
+    const mx = 10 + hash(i * 5 + 3) * 17;
+    const my = 0.6 + hash(i * 9 + 2) * 6.4 + Math.sin(view.pulse * 0.5 + i * 1.8) * 0.25;
+    circle(ctx, mx, my, 0.07 + hash(i * 3) * 0.08, 'rgba(200,230,255,0.5)');
+  }
+  ctx.fillStyle = '#160a10';
   ctx.fillRect(-26.5, 0, 5, 10.5);
   circle(ctx, -22.4, 5.2, 0.28, '#d9a441');
-  ctx.fillStyle = '#3c2716';
+  ctx.fillStyle = '#120a10';
   ctx.fillRect(-7.6, 10.2, 3.4, 2.6);
-  ctx.fillStyle = '#7d94a8';
+  ctx.fillStyle = '#5a7a94';
   ctx.fillRect(-7.3, 10.5, 2.8, 2.0);
-  ctx.fillStyle = '#3c2716';
+  ctx.fillStyle = '#120a10';
   ctx.fillRect(-2.4, 11.4, 2.4, 1.9);
-  ctx.fillStyle = '#a8542e';
+  ctx.fillStyle = '#7a4a3a';
   ctx.fillRect(-2.15, 11.65, 1.9, 1.4);
-  ctx.fillStyle = '#4a2f1a';
+  ctx.fillStyle = '#160a10';
   ctx.fillRect(-14.5, 7.6, 7.5, 0.35);
-  const bookCols = ['#a83c2e', '#2e6da8', '#d9a441', '#4e7d3a', '#7d4a8a', '#c8b393'];
+  const bookCols = ['#7a2a20', '#24507a', '#a87f2e', '#33512a', '#54355e', '#8a7458'];
   bookCols.forEach((c, i) => {
     ctx.fillStyle = c;
     ctx.fillRect(-14.1 + i * 1.05, 7.95, 0.8, 1.5 + (i % 3) * 0.3);
   });
-  // Rug under the chain + potted plant.
   ctx.save();
-  ctx.globalAlpha = 0.85;
+  ctx.globalAlpha = 0.9;
   ctx.beginPath();
   ctx.ellipse(0, 0.3, 13.5, 0.85, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#7a2e2e';
+  ctx.fillStyle = '#4a1a1e';
   ctx.fill();
   ctx.restore();
-  poly(ctx, [[26.2, 0], [28.6, 0], [28.2, 1.6], [26.6, 1.6]], '#a8542e');
-  for (const [dx, dy, r] of [[27.4, 2.9, 1.5], [26.2, 2.2, 1.0], [28.6, 2.3, 1.05]]) circle(ctx, dx, dy, r, '#3f7031');
-  // Hanging lamp with a warm cone of light over the play space.
-  line(ctx, [[6, 24], [6, 19.6]], '#3c2716', 0.16);
-  poly(ctx, [[4.4, 19.6], [7.6, 19.6], [6.8, 18.0], [5.2, 18.0]], '#8a5a1e');
+  poly(ctx, [[26.2, 0], [28.6, 0], [28.2, 1.6], [26.6, 1.6]], '#6e3a22');
+  for (const [dx, dy, r] of [[27.4, 2.9, 1.5], [26.2, 2.2, 1.0], [28.6, 2.3, 1.05]]) circle(ctx, dx, dy, r, '#1d4023');
+  line(ctx, [[6, 24], [6, 19.6]], '#120a10', 0.16);
+  poly(ctx, [[4.4, 19.6], [7.6, 19.6], [6.8, 18.0], [5.2, 18.0]], '#6e4514');
   circle(ctx, 6, 17.9, 0.42, '#ffe9a8');
-  glow(ctx, 6, 17.6, 5.5, 'rgba(255,220,150,0.8)', 0.45);
+  glow(ctx, 6, 17.6, 5.5, 'rgba(255,220,150,0.8)', 0.5);
   ctx.save();
-  ctx.globalAlpha = 0.07;
+  ctx.globalAlpha = 0.09;
   poly(ctx, [[5.2, 18.0], [6.8, 18.0], [10.5, 0], [1.5, 0]], '#ffe9a8');
   ctx.restore();
-  groundBand(ctx, 0, '#4a2f1a', '#33200f');
-  for (let x = -48; x <= 48; x += 6) line(ctx, [[x, -0.2], [x, -2.8]], 'rgba(0,0,0,0.18)', 0.09);
+  groundBand(ctx, 0, '#180a10', '#0d0508');
+  for (let x = -48; x <= 48; x += 6) line(ctx, [[x, -0.2], [x, -2.8]], 'rgba(0,0,0,0.25)', 0.09);
 }
-
 function sceneJunk(ctx, view) {
-  skyGrad(ctx, '#24102e', '#7a2c26', '#e88a3c', 42, -3);
-  glow(ctx, -26, 5, 22, 'rgba(255,140,60,0.5)', 0.3);
-  // Back fence silhouette.
-  ctx.fillStyle = '#1d1024';
+  // NIGHT JUNKYARD — near-black blue world; the two floodlight cones are
+  // the heroes, with dust drifting inside them. Everything else is
+  // silhouette: fence, crane, pennants, wrecks.
+  skyGrad(ctx, '#02060f', '#081426', '#0e2438', 42, -3);
+  glow(ctx, -26, 14, 18, 'rgba(120,180,255,0.5)', 0.22);
+  circle(ctx, -26, 15.5, 1.9, '#dfeeff');
+  ctx.fillStyle = '#0a0d16';
   for (let x = -36; x <= 36; x += 6) ctx.fillRect(x, 0, 0.42, 5.6);
   ctx.fillRect(-38, 5.2, 76, 0.4);
   ctx.fillRect(-38, 2.6, 76, 0.32);
-  // Floodlights: poles, heads, flat light cones.
   for (const fx of [-20, 12]) {
-    ctx.fillStyle = '#170b1c';
+    ctx.fillStyle = '#05070d';
     ctx.fillRect(fx - 0.22, 0, 0.44, 11.5);
     ctx.fillRect(fx - 1.1, 11.3, 2.2, 0.75);
-    glow(ctx, fx, 11.6, 4.5, 'rgba(255,217,160,0.9)', 0.5);
+    glow(ctx, fx, 11.6, 5, 'rgba(255,217,160,0.9)', 0.6);
     ctx.save();
-    ctx.globalAlpha = 0.10;
+    ctx.globalAlpha = 0.13;
     poly(ctx, [[fx - 0.9, 11.3], [fx + 0.9, 11.3], [fx + 4.6, 0], [fx - 4.6, 0]], '#ffd9a0');
     ctx.restore();
     circle(ctx, fx, 11.65, 0.5, '#ffe9bb');
+    for (let i = 0; i < 12; i++) {
+      const dx = fx + (hash(i * 7 + fx) - 0.5) * 6.5;
+      const dy = 1 + hash(i * 11 + fx) * 9.5 + Math.sin(view.pulse * 0.7 + i * 2.3 + fx) * 0.3;
+      circle(ctx, dx, dy, 0.07 + hash(i * 3) * 0.08, 'rgba(255,230,180,0.55)');
+    }
   }
-  // Pennant string sagging across the arena.
   const sag = [];
   for (let i = 0; i <= 20; i++) {
     const t = i / 20;
     sag.push([-25 + t * 47, 13.2 - Math.sin(t * Math.PI) * 1.7]);
   }
-  line(ctx, sag, '#170b1c', 0.14);
+  line(ctx, sag, '#05070d', 0.14);
   for (let i = 1; i < 20; i += 1) {
     const [x, y] = sag[i];
-    poly(ctx, [[x - 0.55, y], [x + 0.55, y], [x, y - 1.15]], i % 2 ? '#ffc65c' : '#f2ede2');
+    poly(ctx, [[x - 0.55, y], [x + 0.55, y], [x, y - 1.15]], i % 2 ? '#c8a24a' : '#b9c4cc');
   }
-  // Crane silhouette (right) with hanging magnet.
-  ctx.fillStyle = '#170b1c';
+  ctx.fillStyle = '#05070d';
   ctx.fillRect(26.5, 0, 1.5, 16.5);
   ctx.fillRect(9.5, 15.8, 18.5, 1.1);
-  line(ctx, [[14, 15.8], [14, 11.2]], '#170b1c', 0.22);
+  line(ctx, [[14, 15.8], [14, 11.2]], '#05070d', 0.22);
   ctx.fillRect(13.1, 10.2, 1.8, 1.0);
-  // Edge dressing: crate pile left, tyre stack right.
-  poly(ctx, [[-33, 0], [-28.6, 0], [-28.6, 2.2], [-33, 2.2]], '#170b1c');
-  poly(ctx, [[-32.2, 2.2], [-29.4, 2.2], [-29.4, 4.2], [-32.2, 4.2]], '#170b1c');
-  for (let i = 0; i < 3; i++) circle(ctx, 31.5, 0.85 + i * 1.55, 0.85, '#170b1c');
-  groundBand(ctx, 0, '#241423', '#ffc65c');
-  for (let i = 0; i < 18; i++) {
+  poly(ctx, [[-33, 0], [-28.6, 0], [-28.6, 2.2], [-33, 2.2]], '#05070d');
+  poly(ctx, [[-32.2, 2.2], [-29.4, 2.2], [-29.4, 4.2], [-32.2, 4.2]], '#05070d');
+  for (let i = 0; i < 3; i++) circle(ctx, 31.5, 0.85 + i * 1.55, 0.85, '#05070d');
+  groundBand(ctx, 0, '#0a0c12', 'rgba(160,200,255,0.35)');
+  for (let x = -14; x <= 14; x += 4) line(ctx, [[x, 0.06], [x + 2, 0.06]], 'rgba(255,180,80,0.4)', 0.12);
+  for (let i = 0; i < 22; i++) {
     const ex = -34 + hash(i * 5 + 1) * 68;
     const ey = ((hash(i * 9 + 3) * 12 + view.pulse * (0.2 + hash(i) * 0.35)) % 13);
-    circle(ctx, ex, ey, 0.08 + hash(i * 3) * 0.07, 'rgba(255,170,80,0.7)');
+    circle(ctx, ex, ey, 0.08 + hash(i * 3) * 0.07, 'rgba(180,210,255,0.5)');
   }
 }
-
 const SCENES = {
   coast: sceneCoast, desert: sceneDesert, dusk: sceneFoundry,
   highway: sceneHighway, room: sceneRoom, junk: sceneJunk,
@@ -860,6 +836,11 @@ function drawBody(view, body) {
   const ys = corners.map((c) => c[1]);
   const fill = bp ? st.fill : bodyGrad(ctx, Math.max(...ys), Math.min(...ys), st.fill);
   poly(ctx, corners, fill, st.edge);
+  if (!bp && mode === 'normal') {
+    // Rim light along the top edge: on the pack's dark stages, bodies are
+    // separated by light, not by dark outlines.
+    line(ctx, [corners[3], corners[2]], 'rgba(255,255,255,0.30)', 0.09);
+  }
   if (bp) return;
   if (body.group === 'level') {
     // Architecture dressing: a lit top edge, a shaded base and panel seams
@@ -953,6 +934,10 @@ function drawJoints(view, game) {
       pts.push([bx, by]);
       line(ctx, pts, color, 0.09);
     } else {
+      if (mode === 'normal') {
+        circle(ctx, ax, ay, 0.32, 'rgba(140,220,255,0.25)');
+        circle(ctx, bx, by, 0.32, 'rgba(140,220,255,0.25)');
+      }
       line(ctx, [[ax, ay], [bx, by]], color, 0.11);
       circle(ctx, ax, ay, 0.14, color);
       circle(ctx, bx, by, 0.14, color);
@@ -1133,6 +1118,30 @@ export function renderFrame(view, game, dt) {
     }
   }
 
+  // Contact shadows: a soft ellipse under each dynamic body on the highest
+  // surface beneath it. The pack's scenes all ground their objects this
+  // way; without it, parts float and the whole frame reads as a diagram.
+  if (mode === 'normal') {
+    for (const b of world.bodies) {
+      if (b.dead || b.fixed) continue;
+      const bot = b.y - b.h / 2;
+      let sup = bot > -0.4 && bot < 7 ? 0 : -Infinity;
+      for (const o of world.bodies) {
+        if (o === b || o.dead || o.shape !== 'box') continue;
+        const top = o.y + o.h / 2;
+        if (top <= bot + 0.3 && top > sup && Math.abs(o.x - b.x) < (o.w + b.w) / 2) sup = top;
+      }
+      if (sup === -Infinity) continue;
+      const gap = bot - sup;
+      ctx.save();
+      ctx.globalAlpha = 0.34 * Math.max(0, 1 - gap / 7);
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.ellipse(b.x, sup + 0.06, Math.max(b.w, b.h) * 0.55, 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
   for (const body of world.bodies) {
     if (!body.dead) drawBody(view, body);
   }
