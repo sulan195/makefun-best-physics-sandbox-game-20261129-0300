@@ -442,6 +442,11 @@ function sceneHighway(ctx, view) {
   for (const [x, y] of [[-38, 12.5], [-20, 13.5], [24, 12]]) {
     poly(ctx, [[x - 1.7, y - 1.6], [x, y], [x + 1.7, y - 1.6], [x + 0.5, y - 2.1], [x - 0.6, y - 1.9]], '#ffffff');
   }
+  // Far canyon wall centred on the gap — the waterfall's source. It sits in
+  // the faded far layer so the falls read as distant, behind the bridge.
+  poly(ctx, [[-6.2, 4.2], [-4.6, 10.4], [-1.2, 11.3], [2.6, 10.7], [5.4, 4.2]], '#8fb8c9');
+  line(ctx, [[-5.2, 8.2], [4.4, 8.6]], 'rgba(70,100,110,0.5)', 0.14);
+  line(ctx, [[-5.8, 6.1], [5.0, 6.4]], 'rgba(70,100,110,0.5)', 0.14);
   ctx.restore();
   // Hills, back then front.
   const hills = (base, amp, color, seed) => {
@@ -459,27 +464,31 @@ function sceneHighway(ctx, view) {
   // THE WATERFALL, drawn to be unmistakable: water pours over a rock lip at
   // the top of the gorge, falls with animated flow streaks, bursts into foam
   // and mist, and lands in a pool that streams away along the gorge floor.
-  // A green mound behind the falls' crest: the water pours out of a notch
-  // in the hill. (Two free-standing rock slabs here read as floating doors
-  // against the sky — the mound keeps every shape grounded.)
+  // The gorge interior: a dark chasm between the road ends, so the pool and
+  // stream sit IN the gorge instead of printed on the grass. (Composition
+  // fix: a green mound in the gap read as a hill with a towel hung on it,
+  // and the pool floated on the flat ground band.)
+  const cg = ctx.createLinearGradient(0, 4.35, 0, -6);
+  cg.addColorStop(0, '#33523f');
+  cg.addColorStop(1, '#14231b');
   ctx.beginPath();
-  ctx.moveTo(-8.5, 5.2);
-  for (let x = -8.5; x <= 7.5; x += 2) ctx.lineTo(x, 8.6 + Math.sin((x + 8.5) * 0.16) * 1.5 - Math.pow(Math.abs(x + 0.4) / 9, 2) * 2.2);
-  ctx.lineTo(7.5, 5.2);
+  ctx.moveTo(-7, 4.35);
+  ctx.lineTo(7, 4.35);
+  ctx.lineTo(8.5, -14);
+  ctx.lineTo(-8.5, -14);
   ctx.closePath();
-  ctx.fillStyle = '#679c4e';
+  ctx.fillStyle = cg;
   ctx.fill();
-  // Thin dark rock lips hugging the water at the notch.
-  poly(ctx, [[-2.9, 8.7], [-1.9, 9.1], [-1.75, 10.1], [-3.1, 10.2]], '#5d5348');
-  poly(ctx, [[1.15, 9.1], [2.1, 8.7], [2.4, 10.2], [1.3, 10.1]], '#5d5348');
+  // The notch shadow where the water exits the far canyon wall.
+  poly(ctx, [[-2.0, 10.35], [1.4, 10.35], [1.15, 9.4], [-1.8, 9.4]], '#46655a');
   // Water body with wavy (never straight) edges.
   const wEdge = (side, ph) => {
     const pts = [];
-    for (let y = 9.6; y >= 0.1; y -= 0.8) pts.push([side + Math.sin(y * 1.25 + ph) * 0.15, y]);
+    for (let y = 10.3; y >= 0.1; y -= 0.8) pts.push([side + Math.sin(y * 1.25 + ph) * 0.15, y]);
     return pts;
   };
-  const left = wEdge(-2.25, 0), right = wEdge(1.45, 2.1);
-  const wg = ctx.createLinearGradient(0, 9.6, 0, 0);
+  const left = wEdge(-1.75, 0), right = wEdge(1.15, 2.1);
+  const wg = ctx.createLinearGradient(0, 10.3, 0, 0);
   wg.addColorStop(0, '#dff6ff');
   wg.addColorStop(1, '#8fd0f2');
   ctx.beginPath();
@@ -492,22 +501,22 @@ function sceneHighway(ctx, view) {
   ctx.save();
   ctx.setLineDash([1.7, 2.3]);
   ctx.lineDashOffset = -view.pulse * 7;
-  for (const sx of [-1.5, -0.45, 0.6, 1.05]) {
+  for (const sx of [-1.15, -0.3, 0.45, 0.85]) {
     const pts = [];
-    for (let y = 9.3; y >= 0.4; y -= 0.8) pts.push([sx + Math.sin(y * 1.25 + sx) * 0.13, y]);
+    for (let y = 10.0; y >= 0.4; y -= 0.8) pts.push([sx + Math.sin(y * 1.25 + sx) * 0.13, y]);
     line(ctx, pts, 'rgba(255,255,255,0.65)', 0.17);
   }
   ctx.restore();
   // Foam burst + drifting mist at the impact.
-  glow(ctx, -0.4, 0.7, 4.4, 'rgba(190,235,255,0.85)', 0.45);
+  glow(ctx, -0.3, 0.7, 4.0, 'rgba(190,235,255,0.85)', 0.45);
   for (let i = 0; i < 8; i++) {
-    const fx = -0.4 + (hash(i * 7) - 0.5) * 3.6;
+    const fx = -0.3 + (hash(i * 7) - 0.5) * 2.7;
     const fy = 0.25 + hash(i * 11) * 0.75 + Math.sin(view.pulse * 2.4 + i * 1.9) * 0.12;
     circle(ctx, fx, fy, 0.3 + hash(i * 3) * 0.34, 'rgba(255,255,255,0.9)');
   }
   for (let i = 0; i < 3; i++) {
     const my = 1.1 + ((view.pulse * 0.55 + i * 1.3) % 2.4);
-    circle(ctx, -0.4 + Math.sin(view.pulse * 0.8 + i * 2.4) * 0.7, my, 0.85 + i * 0.3, `rgba(255,255,255,${0.20 - (my - 1.1) * 0.06})`);
+    circle(ctx, -0.3 + Math.sin(view.pulse * 0.8 + i * 2.4) * 0.7, my, 0.85 + i * 0.3, `rgba(255,255,255,${0.20 - (my - 1.1) * 0.06})`);
   }
   // Pool + ripples + the stream running off along the gorge floor.
   ctx.beginPath();
