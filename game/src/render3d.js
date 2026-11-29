@@ -205,12 +205,19 @@ function buildSilhouettes() {
   ladle.position.set(-13.5, 13.8, -16);
   ladle.rotation.z = -0.65;
   group.add(ladle);
+  // Support arm from the smelter block so the ladle hangs off the plant
+  // instead of floating in the sky.
+  addBlock(-16.8, 13.4, -16.2, 5.5, 0.7, 0.8, -0.18, silMat);
+  // The mouth is an ELLIPSE (the molten surface seen at an angle) at the
+  // ladle's lip, where the stream emerges — a camera-facing circle read as
+  // a white coin/moon floating in the sky.
   const ladleMouth = new THREE.Mesh(
-    new THREE.CircleGeometry(2.9, 24),
+    new THREE.CircleGeometry(2.7, 24),
     new THREE.MeshBasicMaterial({ color: 0xfff4d4, fog: false }),
   );
-  ladleMouth.position.set(-12.1, 15.6, -16);
-  ladleMouth.rotation.z = -0.65;
+  ladleMouth.position.set(-11.9, 15.55, -16);
+  ladleMouth.scale.set(1.15, 0.48, 1);
+  ladleMouth.rotation.x = -0.3;
   group.add(ladleMouth);
   const pourStream = new THREE.Mesh(
     new THREE.CylinderGeometry(0.55, 0.85, 13.5, 14),
@@ -372,19 +379,26 @@ function buildHighwayScene() {
     props.add(foam);
   }
   // The waterfall behind the gap (Carbon pass): the flat river strip gave
-  // the chasm no depth or danger. A glowing fall + halo + base mist now
-  // drops through the gap — the bridge you build is silhouetted against it.
+  // the chasm no depth or danger. A glowing fall drops BEHIND the hill band
+  // (z=-15, band at -14 occludes its base) so it emerges from the hills —
+  // the first pass sat in front of the band as a hard white billboard.
   const fallCore = new THREE.Mesh(
-    new THREE.PlaneGeometry(7.5, 17),
-    new THREE.MeshBasicMaterial({ color: 0xdffaff, transparent: true, opacity: 0.8, fog: false }),
+    new THREE.PlaneGeometry(6, 22),
+    new THREE.MeshBasicMaterial({ color: 0xdffaff, transparent: true, opacity: 0.5, fog: false }),
   );
-  fallCore.position.set(0, -1.5, -13.5);
+  fallCore.position.set(0, 0, -15);
   props.add(fallCore);
-  const fallHalo = new THREE.Mesh(
-    new THREE.PlaneGeometry(13, 17.5),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  const fallInner = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.4, 22),
+    new THREE.MeshBasicMaterial({ color: 0xf2feff, transparent: true, opacity: 0.7, fog: false }),
   );
-  fallHalo.position.set(0, -1.5, -13.7);
+  fallInner.position.set(0, 0, -14.9);
+  props.add(fallInner);
+  const fallHalo = new THREE.Mesh(
+    new THREE.PlaneGeometry(11, 22.5),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  );
+  fallHalo.position.set(0, 0, -15.2);
   props.add(fallHalo);
   const fallMist = new THREE.Mesh(
     new THREE.CircleGeometry(8.5, 24),
@@ -1066,7 +1080,9 @@ function meshFor(body) {
     if (body.group === 'bell') {
       // The domino bell must read as a BELL: brass, not a brown wood barrel
       // (the jury sim called it "a big brown cylinder"). Brass dome + knob.
-      mesh.material = new THREE.MeshStandardMaterial({ color: 0xd8a83c, roughness: 0.3, metalness: 0.78 });
+      // Low metalness + a warm emissive: with no env map, high metalness
+      // renders near-black indoors — the first brass pass came out bronze-dark.
+      mesh.material = new THREE.MeshStandardMaterial({ color: 0xe0aa3e, roughness: 0.38, metalness: 0.3, emissive: 0x3a2400 });
       const knobGeo = new THREE.SphereGeometry(body.r * 0.22, 10, 8);
       const knob = new THREE.Mesh(knobGeo, mesh.material);
       knob.position.y = body.r * 0.95;
@@ -1092,6 +1108,9 @@ function meshFor(body) {
   } else {
     mesh = new THREE.Mesh(boxGeo(body.w, body.h), materialFor(body));
     if (body.material === 'tnt') {
+      // Saturated TNT red: the raw material colour washed out to pale pink
+      // under the room lights (the jury read it as a gift box, not TNT).
+      mesh.material = new THREE.MeshStandardMaterial({ color: 0xd92313, roughness: 0.55, metalness: 0.02 });
       const band = new THREE.Mesh(
         new THREE.BoxGeometry(body.w + 0.03, body.h * 0.32, DEPTH + 0.03),
         new THREE.MeshStandardMaterial({ color: 0xfff6e5, roughness: 0.5, emissive: 0x221400 }),
@@ -1408,7 +1427,7 @@ function buildZoneGroup(zones) {
       const spr = makeZoneLabel(z.label);
       // Keep the label clear of the left parts rail: wide zones starting at
       // x=-30 (derby ARENA) had their label's first letters behind the rail.
-      spr.position.set(Math.max(z.x0 + spr.scale.x / 2 + 0.3, -23.5), z.y1 - 0.85, Z);
+      spr.position.set(Math.max(z.x0 + spr.scale.x / 2 + 0.3, -20.5), z.y1 - 0.85, Z);
       grp.add(spr);
     }
   }
@@ -1483,8 +1502,11 @@ function syncJoints(view, game) {
     // grows — a truss under load visibly glows (the pack's stress-panel trick,
     // done as light instead of numbers).
     const rest = j.rest ?? 0;
+    // Pin strain divisor 1.9 (was 1.1): a loaded drivetrain/suspension pin
+    // sags ~0.35 at rest, which read as a false 34% "pre-damaged" PEAK
+    // STRESS on the parked truck. 1.9 keeps genuine overload visible.
     const strain = j.kind === 'pin'
-      ? Math.min(1, len / 1.1)
+      ? Math.min(1, len / 1.9)
       : Math.min(1, Math.abs(len - rest) / Math.max(0.6, rest * 0.55));
     // Weld-grade pins (stiffness >= 6000: rocket stack, catapult lip and
     // retaining pin, rotor axle) are structural, not stress members — their

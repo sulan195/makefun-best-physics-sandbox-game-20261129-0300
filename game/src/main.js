@@ -191,7 +191,7 @@ export function createApp(opts = {}) {
   const LIVE_CAMERAS = {
     bridge: { zoom: 1.25, panX: -2.6, panY: -5.6 },
     tower: { zoom: 0.95, panX: 0.4, panY: -3.6 },
-    domino: { zoom: 1.3, panX: -1.2, panY: -5.4 },
+    domino: { zoom: 1.24, panX: -3.2, panY: -5.4 },
     catapult: { zoom: 1.05, panX: -3.0, panY: -3.4 },
     derby: { zoom: 1.0, panX: 0, panY: -3.8 },
     rocket: { zoom: 1.1, panX: 0.4, panY: 0.6 },
