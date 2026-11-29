@@ -36,9 +36,11 @@ export function createApp(opts = {}) {
   game.best = readBest();
   const audio = createAudio();
   window.__tfAudio = audio; // probe handle (audio state checks in tests)
+  window.__tfGame = game; // probe handle (input/physics checks in tests)
   let view;
   try {
     view = createRenderer(canvas);
+    window.__tfView = view; // probe handle (coordinate checks in tests)
   } catch (err) {
     const fb = document.getElementById('fallback');
     if (fb) fb.style.display = 'flex';

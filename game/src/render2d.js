@@ -446,11 +446,9 @@ function sceneHighway(ctx, view) {
   sky.addColorStop(1, '#c9b18e');
   ctx.fillStyle = sky;
   ctx.fillRect(-60, -12, 120, 40);
-  // Faint horizontal banding in the sky — the reference's retro haze.
-  for (let i = 0; i < 7; i++) {
-    const by = 19.5 - i * 2.6;
-    line(ctx, [[-60, by], [60, by]], `rgba(240,230,205,${0.05 + (i % 2) * 0.03})`, 0.55);
-  }
+  // (Sky banding removed on the user's verdict, 03:04 — full-width rules
+  // across the sky read as ruled paper. The ruled lines live on the sun,
+  // where the reference puts them; the strata live on the rock.)
   // The sun: a flat copper disc, fine lines ruled across it, soft halo.
   ctx.beginPath(); ctx.arc(19, 15.5, 6.4, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(232,134,90,0.25)'; ctx.lineWidth = 0.35; ctx.stroke();
@@ -483,9 +481,9 @@ function sceneHighway(ctx, view) {
   ctx.closePath();
   ctx.fillStyle = gg;
   ctx.fill();
-  for (const sy of [2.2, 0.9, -0.5, -1.9, -3.3, -4.7, -6.1]) {
+  for (const sy of [1.8, 0.2, -1.6, -3.4, -5.2]) {
     const hw3 = 7 + (3.3 - sy) * 0.81;
-    line(ctx, [[-hw3, sy], [hw3, sy]], 'rgba(14,24,34,0.20)', 0.15);
+    line(ctx, [[-hw3, sy], [hw3, sy]], 'rgba(14,24,34,0.17)', 0.15);
   }
   // The gorge cliffs: faces start under the deck slabs (top 4.35, bottom
   // 3.15) and fall away to a shadowed floor. Strata lines span each

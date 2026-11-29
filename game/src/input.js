@@ -13,8 +13,13 @@ export function attachInput(canvas, game, hooks, toWorld) {
   let lastPointer = null;
 
   function worldOf(e) {
-    const rect = canvas.getBoundingClientRect();
-    return toWorld(e.clientX - rect.left, e.clientY - rect.top);
+    // main.js's toWorld() takes CLIENT coordinates: it subtracts the
+    // canvas rect and converts CSS -> buffer pixels itself. Passing
+    // pre-subtracted relative coords (as this function once did) made
+    // toWorld subtract the rect TWICE — every placement landed offset
+    // by the canvas's page position, mostly UP by the height of the
+    // app chrome above the canvas. Pass client coords untouched.
+    return toWorld(e.clientX, e.clientY);
   }
 
   function onPointerDown(e) {
