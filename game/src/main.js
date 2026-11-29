@@ -3,7 +3,7 @@
 // scene, renders it, and sets window.__shotReady instead of running the loop.
 import * as THREE from 'three';
 import { addBody, addJoint, applyExplosion, bodyAt, contactManifold, stepWorld } from './physics.js';
-import { createGame, loadChallenge, setGravityPreset, spawnPreset, PARTS } from './world.js';
+import { createGame, loadChallenge, setGravityPreset, spawnPreset, PARTS, driveCatapult } from './world.js';
 import { checkFeats, updateChallenge, CHALLENGES } from './modes.js';
 import { createRenderer, renderFrame } from './render3d.js';
 import { attachInput } from './input.js';
@@ -318,29 +318,7 @@ export function createApp(opts = {}) {
       let acc = (frame._acc ?? 0) + dt * game.slowMo;
       let n = 0;
       while (acc >= STEP && n < 8) {
-        if (game._catapultDrive > 0) {
-          game._catapultDrive -= STEP;
-          const w = game.world;
-          const arm = w.bodies.find((b) => b.group === 'catapult' && b.shape === 'box' && b.w > 5);
-          if (arm) {
-            arm.av = Math.max(arm.av - 26 * STEP, -1.8);
-            // Release: at plank angle 1.95 the cup's tangent points ~11 deg
-            // above horizontal. Cut the retaining pin and give the boulder
-            // the torsion impulse along that tangent (tuned in headless sim
-            // to land inside the target range).
-            if (arm.angle <= 1.95) {
-              const boulder = w.bodies.find((b) => b.group === 'catapult' && b.shape === 'circle');
-              const ji = w.joints.findIndex((j) => boulder && (j.a === boulder.id || j.b === boulder.id));
-              if (boulder && ji >= 0) {
-                w.joints.splice(ji, 1);
-                const dir = arm.angle - 1.76;
-                boulder.vx = 23 * Math.cos(dir);
-                boulder.vy = 23 * Math.sin(dir);
-                game._catapultDrive = 0;
-              }
-            }
-          }
-        }
+        if (game._catapultDrive > 0) driveCatapult(game, STEP);
         stepWorld(game.world, STEP);
         updateChallenge(game, STEP);
         // Consume events EVERY step: updateChallenge scores each 'break' event, so

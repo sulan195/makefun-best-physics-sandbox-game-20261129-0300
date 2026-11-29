@@ -205,6 +205,31 @@ function pinPair(w, a, b, ...points) {
   }
 }
 
+// One physics step of the catapult launch drive — called from main.js's
+// frame loop while game._catapultDrive > 0, and from the E8 test. Motor-
+// drives the plank clockwise; at the release angle it cuts the boulder's
+// retaining pin and applies the torsion impulse along the tangent (the
+// flight itself is plain ballistics; see the catapultRig note).
+export function driveCatapult(game, dt) {
+  if (game._catapultDrive <= 0) return;
+  game._catapultDrive -= dt;
+  const w = game.world;
+  const arm = w.bodies.find((b) => b.group === 'catapult' && b.shape === 'box' && b.w > 5);
+  if (!arm) return;
+  arm.av = Math.max(arm.av - 26 * dt, -1.8);
+  if (arm.angle <= 1.95) {
+    const boulder = w.bodies.find((b) => b.group === 'catapult' && b.shape === 'circle');
+    const ji = w.joints.findIndex((j) => boulder && (j.a === boulder.id || j.b === boulder.id));
+    if (boulder && ji >= 0) {
+      w.joints.splice(ji, 1);
+      const dir = arm.angle - 1.76;
+      boulder.vx = 23 * Math.cos(dir);
+      boulder.vy = 23 * Math.sin(dir);
+      game._catapultDrive = 0;
+    }
+  }
+}
+
 export function spawnPreset(game, name) {
   const w = game.world;
   if (name === 'starterTower') {

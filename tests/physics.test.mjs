@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, addBody, addJoint, stepWorld, applyExplosion, worldStateHash } from '../game/src/physics.js';
-import { createGame, loadChallenge, spawnPreset, setGravityPreset } from '../game/src/world.js';
+import { createGame, loadChallenge, spawnPreset, setGravityPreset, driveCatapult } from '../game/src/world.js';
 import { updateChallenge, CHALLENGES } from '../game/src/modes.js';
 
 function run(seed, steps, setup, challenge) {
@@ -92,13 +92,12 @@ test('E7 motor car drives to the right', () => {
 test('E8 catapult launches the boulder forward', () => {
   const g = createGame({ seed: 1 });
   loadChallenge(g, 'catapult');
-  for (let i = 0; i < 120; i++) stepWorld(g.world, 1 / 120); // let the boulder settle on the arm
+  for (let i = 0; i < 240; i++) stepWorld(g.world, 1 / 120); // let the boulder settle in the cup
   g.challengeState.started = true;
-  const arm = g.world.bodies.find((b) => b.group === 'catapult' && b.shape === 'box');
-  arm.av = 14;
-  for (let i = 0; i < 600; i++) { stepWorld(g.world, 1 / 120); updateChallenge(g, 1 / 120); }
+  g._catapultDrive = 1.4; // what pressing FIRE sets in main.js
+  for (let i = 0; i < 600; i++) { driveCatapult(g, 1 / 120); stepWorld(g.world, 1 / 120); updateChallenge(g, 1 / 120); }
   const boulder = g.world.bodies.find((b) => b.group === 'catapult' && b.shape === 'circle');
-  assert.ok(boulder.x > -10, `boulder did not fly: x=${boulder.x.toFixed(1)}`);
+  assert.ok(boulder.x > 0, `boulder did not fly: x=${boulder.x.toFixed(1)}`);
 });
 
 test('E9 200 bodies, 600 steps: finishes fast and stays deterministic', () => {
