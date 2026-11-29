@@ -92,9 +92,12 @@ export function createApp(opts = {}) {
     const w = game.world;
     w.bodies = snap.bodies;
     w.joints = snap.joints;
-    w._nextBodyId = snap.nextBodyId;
-    w._nextJointId = snap.nextJointId;
+    // The id counters are NOT rewound (Carbon review, 30 Nov): they stay
+    // monotonic, so a part placed after an undo can never reuse the id of
+    // the part that was undone away — nothing outside the snapshot can ever
+    // alias the two. Restored bodies/joints keep their snapshot ids.
     w.debris = snap.debris;
+    w.events.length = 0;
     game.spent = snap.spent;
     audio.play('pop');
     showToast(game, 'Undone.');
