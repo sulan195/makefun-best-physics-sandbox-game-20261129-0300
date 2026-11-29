@@ -193,6 +193,51 @@ function buildSilhouettes() {
   addBlock(-7.5, 12.8, -8, 0.7, 0.8, 0.5, 0, midMat);
   addBlock(-7.5, 12.2, -8, 0.28, 0.5, 0.3, 0.6, midMat);
 
+  // THE FORGE POUR — the dusk scene's single hero (Carbon pass): a giant
+  // tilted ladle pouring a pillar of molten metal into a crucible, left of
+  // the build lane. The scene's nine small glow points (slit windows, lamp
+  // strips, trims) used to split focus; this one monumental pour now owns
+  // the eye and carries the game's name. Backdrop only (z=-16).
+  const ladle = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.2, 2.5, 5.2, 20),
+    new THREE.MeshStandardMaterial({ color: 0x0d0a16, roughness: 0.9, metalness: 0.3 }),
+  );
+  ladle.position.set(-13.5, 13.8, -16);
+  ladle.rotation.z = -0.65;
+  group.add(ladle);
+  const ladleMouth = new THREE.Mesh(
+    new THREE.CircleGeometry(2.9, 24),
+    new THREE.MeshBasicMaterial({ color: 0xfff4d4, fog: false }),
+  );
+  ladleMouth.position.set(-12.1, 15.6, -16);
+  ladleMouth.rotation.z = -0.65;
+  group.add(ladleMouth);
+  const pourStream = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 0.85, 13.5, 14),
+    new THREE.MeshBasicMaterial({ color: 0xfff7df, fog: false }),
+  );
+  pourStream.position.set(-11.2, 7.4, -16);
+  group.add(pourStream);
+  const pourHalo = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.7, 3.0, 13.8, 14),
+    new THREE.MeshBasicMaterial({ color: 0xff7b24, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  );
+  pourHalo.position.set(-11.2, 7.4, -16.2);
+  group.add(pourHalo);
+  const crucible = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.6, 1.9, 2.6, 16),
+    new THREE.MeshStandardMaterial({ color: 0x0d0a16, roughness: 0.9, metalness: 0.3 }),
+  );
+  crucible.position.set(-11.2, 1.3, -16);
+  group.add(crucible);
+  const pourBloom = new THREE.Mesh(
+    new THREE.SphereGeometry(5.2, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  );
+  pourBloom.position.set(-11.2, 1.0, -15.6);
+  pourBloom.scale.y = 0.45;
+  group.add(pourBloom);
+
   // Smoke puffs drifting off the smokestacks (soft dark discs, staggered).
   const smokeMat = new THREE.MeshBasicMaterial({ color: 0x241c30, transparent: true, opacity: 0.38, fog: false, depthWrite: false });
   for (const [sx, sy, sr] of [[-17.8, 17.6, 1.7], [-16.9, 19.6, 2.3], [-15.6, 21.8, 3.1], [-13.4, 15.2, 1.4], [-12.6, 17.0, 2.0]]) {
@@ -256,9 +301,9 @@ function buildSilhouettes() {
 // theme registry in createRenderer also restyles floor/grid/strip/ruler and
 // the light rig per theme.
 
-function makeCloud(x, y, z, s, opacity = 0.92) {
+function makeCloud(x, y, z, s, opacity = 0.92, tint = 0xffffff) {
   const g = new THREE.Group();
-  const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity, fog: false });
+  const m = new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity, fog: false });
   for (const [dx, dy, r] of [[0, 0, 2.6], [-2.2, -0.4, 1.9], [2.3, -0.3, 2.1], [0.4, 0.8, 1.8]]) {
     const b = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), m);
     b.position.set(dx * s, dy * s, 0);
@@ -326,6 +371,28 @@ function buildHighwayScene() {
     foam.position.set(0, 0.05, dz);
     props.add(foam);
   }
+  // The waterfall behind the gap (Carbon pass): the flat river strip gave
+  // the chasm no depth or danger. A glowing fall + halo + base mist now
+  // drops through the gap — the bridge you build is silhouetted against it.
+  const fallCore = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.5, 17),
+    new THREE.MeshBasicMaterial({ color: 0xdffaff, transparent: true, opacity: 0.8, fog: false }),
+  );
+  fallCore.position.set(0, -1.5, -13.5);
+  props.add(fallCore);
+  const fallHalo = new THREE.Mesh(
+    new THREE.PlaneGeometry(13, 17.5),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  );
+  fallHalo.position.set(0, -1.5, -13.7);
+  props.add(fallHalo);
+  const fallMist = new THREE.Mesh(
+    new THREE.CircleGeometry(8.5, 24),
+    new THREE.MeshBasicMaterial({ color: 0xa8f5ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  );
+  fallMist.rotation.x = -Math.PI / 2;
+  fallMist.position.set(0, 0.12, -8);
+  props.add(fallMist);
   // Highway sign gantry board on the right shoulder.
   const signMat = new THREE.MeshStandardMaterial({ color: 0x1e6b34, roughness: 0.6 });
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.5, metalness: 0.6 });
@@ -351,14 +418,14 @@ function buildRoomScene() {
   // The wall is its own close backdrop (not the sky plane): plaster gradient
   // via two stacked planes + wainscot, then furniture silhouettes on it.
   const sky = new THREE.Group();
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x9a7b58, roughness: 0.95 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x6b4e33, roughness: 0.95 });
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(180, 85), wallMat);
   wall.position.set(0, 27, -30);
   sky.add(wall);
   const wains = new THREE.Mesh(new THREE.BoxGeometry(180, 7.5, 0.3), new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 0.9 }));
   wains.position.set(0, 3.75, -29.7);
   sky.add(wains);
-  const crown = new THREE.Mesh(new THREE.BoxGeometry(180, 1.1, 0.3), new THREE.MeshStandardMaterial({ color: 0xc9b18a, roughness: 0.9 }));
+  const crown = new THREE.Mesh(new THREE.BoxGeometry(180, 1.1, 0.3), new THREE.MeshStandardMaterial({ color: 0x8a6c44, roughness: 0.9 }));
   crown.position.set(0, 24.5, -29.7);
   sky.add(crown);
   const props = new THREE.Group();
@@ -368,7 +435,7 @@ function buildRoomScene() {
   const frame = new THREE.Mesh(new THREE.BoxGeometry(10.6, 12.6, 0.4), woodDark);
   frame.position.set(19, 13, -29.4);
   props.add(frame);
-  const panes = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 11.2), new THREE.MeshBasicMaterial({ color: 0xcfe8ff, fog: false }));
+  const panes = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 11.2), new THREE.MeshBasicMaterial({ color: 0xb8d4ea, fog: false }));
   panes.position.set(19, 13, -29.1);
   props.add(panes);
   const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.35, 11.2, 0.2), woodDark);
@@ -377,7 +444,7 @@ function buildRoomScene() {
   const mullH = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.35, 0.2), woodDark);
   mullH.position.set(19, 13, -29.0);
   props.add(mullH);
-  const curtainMat = new THREE.MeshStandardMaterial({ color: 0x8a3030, roughness: 1 });
+  const curtainMat = new THREE.MeshStandardMaterial({ color: 0x5d2a24, roughness: 1 });
   for (const cx of [13.2, 24.8]) {
     const cur = new THREE.Mesh(new THREE.BoxGeometry(1.7, 12.6, 0.5), curtainMat);
     cur.position.set(cx, 13, -29.2);
@@ -392,12 +459,12 @@ function buildRoomScene() {
   props.add(knob);
   // Picture frames.
   const frameMat = new THREE.MeshStandardMaterial({ color: 0xa87c2a, roughness: 0.5, metalness: 0.4 });
-  const art1 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.2), new THREE.MeshBasicMaterial({ color: 0x51748c }));
+  const art1 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.2), new THREE.MeshBasicMaterial({ color: 0x3d4a55 }));
   const fr1 = new THREE.Mesh(new THREE.BoxGeometry(5, 4, 0.3), frameMat);
   fr1.position.set(-8, 13.5, -29.4);
   art1.position.set(-8, 13.5, -29.2);
   props.add(fr1); props.add(art1);
-  const art2 = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.1), new THREE.MeshBasicMaterial({ color: 0x8c5151 }));
+  const art2 = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.1), new THREE.MeshBasicMaterial({ color: 0x6e3a30 }));
   const fr2 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.8, 0.3), frameMat);
   fr2.position.set(-1.2, 15, -29.4);
   art2.position.set(-1.2, 15, -29.2);
@@ -406,7 +473,9 @@ function buildRoomScene() {
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.5, 1.1), woodMid);
   shelf.position.set(-13.5, 8.2, -29.2);
   props.add(shelf);
-  const bookCols = [0xa83a32, 0x3264a8, 0x3f8a4a, 0xc8a03a, 0x7a4a8a, 0xb86a32];
+  // Muted archive tones + ONE amber accent spine: the rainbow book row was
+  // the room's worst palette leak (Carbon pass) and fought the ivory dominoes.
+  const bookCols = [0x74553a, 0x4a3b2c, 0x8a6a42, 0x5d4a33, 0x6e5136, 0xffb84d];
   bookCols.forEach((col, i) => {
     const bk = new THREE.Mesh(
       new THREE.BoxGeometry(0.85, 1.7 + (i % 3) * 0.35, 0.8),
@@ -415,14 +484,14 @@ function buildRoomScene() {
     bk.position.set(-17.2 + i * 1.25, 9.3 + ((i % 3) * 0.35) / 2, -29.2);
     props.add(bk);
   });
-  const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.6, 1.5, 10), new THREE.MeshStandardMaterial({ color: 0x3f7a8a, roughness: 0.4 }));
+  const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.6, 1.5, 10), new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.4 }));
   vase.position.set(-9.6, 9.2, -29.2);
   props.add(vase);
   // Pendant lamp over the lane: cord, shade, warm glow disc.
   const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 5, 6), woodDark);
   cord.position.set(0, 23.5, -12);
   props.add(cord);
-  const shade = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.5, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x2a5a44, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }));
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.5, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x1f1a14, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }));
   shade.position.set(0, 20.6, -12);
   props.add(shade);
   const glow = new THREE.Mesh(new THREE.CircleGeometry(1.05, 18), new THREE.MeshBasicMaterial({ color: 0xffd9a0, fog: false }));
@@ -432,7 +501,7 @@ function buildRoomScene() {
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.6, 1.3, 10), new THREE.MeshStandardMaterial({ color: 0xa85a32, roughness: 0.9 }));
   pot.position.set(27.5, 0.65, -8);
   props.add(pot);
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7a34, roughness: 1 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2c4a26, roughness: 1 });
   for (const [dx, dy, r] of [[0, 2.4, 1.1], [-0.8, 1.9, 0.8], [0.8, 2.0, 0.85]]) {
     const leaf = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), leafMat);
     leaf.position.set(27.5 + dx, dy, -8);
@@ -440,7 +509,7 @@ function buildRoomScene() {
   }
   const rug = new THREE.Mesh(
     new THREE.PlaneGeometry(17, 4.6),
-    new THREE.MeshStandardMaterial({ color: 0x7a3436, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0x6e2f30, roughness: 1 }),
   );
   rug.rotation.x = -Math.PI / 2;
   rug.position.set(-6, 0.03, 3.6);
@@ -449,31 +518,35 @@ function buildRoomScene() {
 }
 
 function buildDesertScene() {
+  // Copper-obsidian dusk (Carbon pass): the old pale blue-noon sky washed
+  // the whole scene out and the boulder's arc vanished against it. A dark
+  // plum top + amber horizon makes the flight path read, and the low giant
+  // sun is the scene's single hero — the boulder crosses it mid-flight.
   const stops = [
-    { t: 0.0, r: 1.0, g: 0.83, b: 0.55 },
-    { t: 0.3, r: 0.85, g: 0.78, b: 0.62 },
-    { t: 0.65, r: 0.62, g: 0.72, b: 0.82 },
-    { t: 1.0, r: 0.45, g: 0.60, b: 0.80 },
+    { t: 0.0, r: 0.96, g: 0.48, b: 0.18 },
+    { t: 0.3, r: 0.72, g: 0.30, b: 0.16 },
+    { t: 0.65, r: 0.40, g: 0.15, b: 0.18 },
+    { t: 1.0, r: 0.09, g: 0.06, b: 0.13 },
   ];
-  const sky = buildSkyPlane(stops, [0.35, 0.28, 0.12], 0.55);
+  const sky = buildSkyPlane(stops, [1.0, 0.62, 0.22], 0.72);
   const props = new THREE.Group();
-  const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(3.2, 30), new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false }));
-  sunDisc.position.set(22, 17.5, -38);
+  const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(8.5, 36), new THREE.MeshBasicMaterial({ color: 0xfff2c6, fog: false }));
+  sunDisc.position.set(16, 7.0, -38);
   props.add(sunDisc);
-  const sunHalo = new THREE.Mesh(new THREE.CircleGeometry(6.0, 30), new THREE.MeshBasicMaterial({
-    color: 0xffe9a8, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, fog: false, depthWrite: false,
+  const sunHalo = new THREE.Mesh(new THREE.CircleGeometry(15, 36), new THREE.MeshBasicMaterial({
+    color: 0xff9a3c, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, fog: false, depthWrite: false,
   }));
-  sunHalo.position.set(22, 17.5, -38.1);
+  sunHalo.position.set(16, 7.0, -38.1);
   props.add(sunHalo);
-  const duneFar = new THREE.MeshStandardMaterial({ color: 0xb8935a, roughness: 1 });
-  const duneMid = new THREE.MeshStandardMaterial({ color: 0xc2a068, roughness: 1 });
+  const duneFar = new THREE.MeshStandardMaterial({ color: 0x6a3423, roughness: 1 });
+  const duneMid = new THREE.MeshStandardMaterial({ color: 0x7d4028, roughness: 1 });
   for (const [x, r, mat, z] of [[-20, 19, duneFar, -23], [15, 23, duneFar, -24], [-27, 12, duneMid, -11], [27, 13, duneMid, -11]]) {
     const dune = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 12), mat);
     dune.position.set(x, -r * 0.8, z);
     dune.scale.y = 0.17;
     props.add(dune);
   }
-  const rockMats = [0x8a7358, 0x77624c].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+  const rockMats = [0x3a2020, 0x2e1a1c].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
   const rockSpots = [[-16, -5, 1.6], [-14.2, -4.6, 1.0], [17, -4.5, 1.9], [19.2, -5.2, 1.1], [24.5, -7, 2.3], [-24, -8, 2.0], [12.8, -3.8, 0.8]];
   rockSpots.forEach(([x, z, s], i) => {
     const rock = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 8), rockMats[i % 2]);
@@ -482,7 +555,7 @@ function buildDesertScene() {
     rock.rotation.y = i * 1.3;
     props.add(rock);
   });
-  const cactusMat = new THREE.MeshStandardMaterial({ color: 0x4a7a3a, roughness: 0.9 });
+  const cactusMat = new THREE.MeshStandardMaterial({ color: 0x1e2b16, roughness: 0.9 });
   const makeCactus = (x, z, s) => {
     const g = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * s, 0.5 * s, 3.6 * s, 10), cactusMat);
@@ -508,14 +581,14 @@ function buildDesertScene() {
   props.add(makeCactus(-20.5, -6.5, 1.2));
   props.add(makeCactus(21.5, -7, 0.95));
   props.add(makeCactus(27.5, -5, 0.7));
-  const scrubMat = new THREE.MeshStandardMaterial({ color: 0x6a6a35, roughness: 1 });
+  const scrubMat = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 1 });
   for (const [x, z] of [[-27, -4], [-9, -3.4], [7, -4.2], [14, -3.6], [29, -3.8], [-4, -5.5], [24, -4.4]]) {
     const scrub = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.9, 8), scrubMat);
     scrub.position.set(x, 0.4, z);
     props.add(scrub);
   }
-  props.add(makeCloud(-14, 18, -35, 1.0, 0.5));
-  props.add(makeCloud(4, 21, -36, 1.3, 0.45));
+  props.add(makeCloud(-14, 18, -35, 1.0, 0.35, 0x2a1420));
+  props.add(makeCloud(4, 21, -36, 1.3, 0.3, 0x2a1420));
   return { sky, props };
 }
 
@@ -587,6 +660,22 @@ function buildJunkScene() {
   const magnet = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.5, 14), tyreMat);
   magnet.position.set(15.6, 8.5, -12);
   props.add(magnet);
+  // The magnet GLOWS cyan — the junkyard's one electric accent (KINETIQ
+  // discipline): coil ring + a soft field disc under the magnet face.
+  const magRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.22, 0.1, 8, 28),
+    new THREE.MeshBasicMaterial({ color: 0x00f0ff, fog: false }),
+  );
+  magRing.rotation.x = Math.PI / 2;
+  magRing.position.set(15.6, 8.42, -12);
+  props.add(magRing);
+  const magField = new THREE.Mesh(
+    new THREE.CircleGeometry(1.6, 24),
+    new THREE.MeshBasicMaterial({ color: 0x38f2ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  );
+  magField.rotation.x = Math.PI / 2;
+  magField.position.set(15.6, 8.2, -12);
+  props.add(magField);
   const hangCube = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.4, 1.5), new THREE.MeshStandardMaterial({ color: carCols[1], roughness: 0.85 }));
   hangCube.position.set(15.6, 7.4, -12);
   hangCube.rotation.z = 0.2;
@@ -627,7 +716,9 @@ function buildJunkScene() {
   tipped.position.set(-20.2, 0.85, -4.4);
   props.add(tipped);
   // Pennant string between two poles.
-  const flagCols = [0xf5a623, 0xef4444, 0x62e8ff, 0x4ade80, 0xff4d94, 0xf5a623, 0xef4444];
+  // Pennant string: amber/ivory only (the 7-colour rainbow row was the
+  // junkyard's worst palette leak — Carbon pass).
+  const flagCols = [0xf5a623, 0xf5e9d0, 0xf5a623, 0xf5e9d0, 0xf5a623, 0xf5e9d0, 0xf5a623];
   flagCols.forEach((col, i) => {
     const t = i / (flagCols.length - 1);
     const flag = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.06), new THREE.MeshBasicMaterial({ color: col }));
@@ -644,7 +735,7 @@ function buildJunkScene() {
 
 function buildCoastScene() {
   const stops = [
-    { t: 0.0, r: 0.98, g: 0.72, b: 0.42 },
+    { t: 0.0, r: 0.85, g: 0.68, b: 0.48 },
     { t: 0.28, r: 0.55, g: 0.72, b: 0.72 },
     { t: 0.6, r: 0.16, g: 0.45, b: 0.55 },
     { t: 1.0, r: 0.05, g: 0.22, b: 0.34 },
@@ -673,7 +764,7 @@ function buildCoastScene() {
   palmTrunk.position.set(-24.2, 2.6, -20);
   palmTrunk.rotation.z = 0.28;
   props.add(palmTrunk);
-  const frondMat = new THREE.MeshStandardMaterial({ color: 0x2a6a4a, roughness: 1 });
+  const frondMat = new THREE.MeshStandardMaterial({ color: 0x14503c, roughness: 1 });
   for (let i = 0; i < 5; i++) {
     const frond = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.16, 0.5), frondMat);
     const a = -0.5 + i * 0.38;
@@ -711,7 +802,7 @@ function buildCoastScene() {
     post.position.set(x, -1.2, -4.5);
     props.add(post);
   }
-  const buoy = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 1.1, 10), new THREE.MeshStandardMaterial({ color: 0xc83a2e, roughness: 0.6 }));
+  const buoy = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 1.1, 10), new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6 }));
   buoy.position.set(-14, 0.35, -3);
   props.add(buoy);
   const buoyTip = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
@@ -773,7 +864,7 @@ export function createRenderer(canvas) {
     dusk: { sky: duskSky, props: silhouettes, bg: 0x120e24, fog: 0x281832, sun: 0xffe1b5, hearth: 0xff7828, floor: 0x2b2938, grid: true, strip: true, ruler: true },
     highway: { ...highwayScene, bg: 0x87b5dd, fog: 0xa8c8e8, sun: 0xfff2d8, hearth: 0xffd9a0, floor: 0x46683c, grid: false, strip: false, ruler: true },
     room: { ...roomScene, bg: 0x2a1f16, fog: 0x3a2a1c, sun: 0xffd9a8, hearth: 0xff9a3c, floor: 0x77572f, grid: false, strip: false, ruler: false },
-    desert: { ...desertScene, bg: 0xd8b878, fog: 0xe6cf9a, sun: 0xfff3da, hearth: 0xffc37a, floor: 0xc9a86a, grid: false, strip: false, ruler: true },
+    desert: { ...desertScene, bg: 0xd8b878, fog: 0xe6cf9a, sun: 0xfff3da, hearth: 0xffc37a, floor: 0x8a5a30, grid: false, strip: false, ruler: true },
     junk: { ...junkScene, bg: 0x1a0f1e, fog: 0x33202c, sun: 0xffc9a0, hearth: 0xff8a3c, floor: 0x4a382c, grid: false, strip: true, ruler: true },
     coast: { ...coastScene, bg: 0x0b3542, fog: 0x155263, sun: 0xffe3b0, hearth: 0x2fa8c8, floor: 0x0e5a74, grid: false, strip: false, ruler: true },
   };
@@ -971,6 +1062,15 @@ function meshFor(body) {
       }
     } else {
       mesh = new THREE.Mesh(cylGeo(body.r), materialFor(body));
+    }
+    if (body.group === 'bell') {
+      // The domino bell must read as a BELL: brass, not a brown wood barrel
+      // (the jury sim called it "a big brown cylinder"). Brass dome + knob.
+      mesh.material = new THREE.MeshStandardMaterial({ color: 0xd8a83c, roughness: 0.3, metalness: 0.78 });
+      const knobGeo = new THREE.SphereGeometry(body.r * 0.22, 10, 8);
+      const knob = new THREE.Mesh(knobGeo, mesh.material);
+      knob.position.y = body.r * 0.95;
+      mesh.add(knob);
     }
     if (body.motor) {
       // A driven wheel must read as a TYRE: near-black rubber with a bright
@@ -1343,6 +1443,11 @@ function syncJoints(view, game) {
   game._maxJointStrain = 0;
   for (const j of game.world.joints) {
     if (j.dead) continue;
+    // Weld-grade pins are internal structure (rocket stack welds, catapult
+    // lip + retaining pin): never draw them. As lines they read as stray
+    // wires/seams across the hero meshes — the jury read the catapult's as
+    // damage. Skipping them here also drops any line entry via the sweep.
+    if (j.kind === 'pin' && (j.stiffness ?? 0) >= 6000) continue;
     seen.add(j.id);
     const a = game.world.bodies.find((b) => b.id === j.a);
     const b = game.world.bodies.find((b) => b.id === j.b);
