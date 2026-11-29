@@ -734,6 +734,12 @@ export function createRenderer(canvas) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // ACES filmic tone mapping: without it the renderer clips saturated colours
+  // to harsh primaries (the "raw 3D" look the playtest flagged). ACES rolls
+  // highlights off like film, which is half of the flat-illustration feel of
+  // the pack references (Tidewright) — the other half is the gentler rig below.
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.02;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x120e24);
@@ -778,9 +784,12 @@ export function createRenderer(canvas) {
   }
 
   // Warm key + cool cyan rim + warm horizon bounce + pre-allocated blast light.
-  const hemi = new THREE.HemisphereLight(0xffd6a6, 0x24284a, 0.9);
+  // Rebalanced for the rebuild: the old 2.55 sun blew out every top face to
+  // white-orange; a hemisphere-dominant rig (1.15 hemi / 1.55 sun / 0.75 rim)
+  // keeps shapes readable as flat colour masses instead of lit 3D objects.
+  const hemi = new THREE.HemisphereLight(0xffd6a6, 0x24284a, 1.15);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffe1b5, 2.55);
+  const sun = new THREE.DirectionalLight(0xffe1b5, 1.55);
   sun.position.set(20, 34, 25);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -791,7 +800,7 @@ export function createRenderer(canvas) {
   sun.shadow.camera.far = 120;
   scene.add(sun);
 
-  const rim = new THREE.DirectionalLight(0x52ccff, 1.2);
+  const rim = new THREE.DirectionalLight(0x52ccff, 0.75);
   rim.position.set(-26, 22, -14);
   scene.add(rim);
 
@@ -880,11 +889,11 @@ function materialFor(body) {
   const mat = MATERIALS[body.material] || MATERIALS.wood;
   const color = body.color ?? mat.color;
   const rough = body.material === 'glass' ? 0.12
-    : body.material === 'steel' ? 0.36
+    : body.material === 'steel' ? 0.42
     : body.material === 'ice' ? 0.18
     : body.material === 'balloon' ? 0.28
-    : 0.74;
-  const metal = body.material === 'steel' ? 0.62 : body.material === 'boulder' ? 0.25 : 0.06;
+    : 0.85;
+  const metal = body.material === 'steel' ? 0.35 : body.material === 'boulder' ? 0.15 : 0.04;
   const emissive = body.material === 'tnt' ? 0x551000
     : body.material === 'glass' ? 0x0a3848
     : body.material === 'ice' ? 0x102838
@@ -1420,6 +1429,21 @@ export function renderFrame(view, game, dt) {
     } else if (ev.type === 'collide' && ev.speed > 7.5) {
       spawnParticles(view, game, ev);
     }
+  }
+
+  // World reset (challenge load / reset button): body ids restart at 1, so
+  // every cached mesh and joint line from the previous world is stale —
+  // drop them all or the new bodies render wearing the old world's geometry.
+  if (view._worldGen !== world.generation) {
+    view._worldGen = world.generation;
+    for (const mesh of view.meshes.values()) view.scene.remove(mesh);
+    view.meshes.clear();
+    for (const entry of view.jointLines.values()) {
+      view.scene.remove(entry.line);
+      entry.line.geometry.dispose();
+      entry.line.material.dispose();
+    }
+    view.jointLines.clear();
   }
 
   const seen = view._seenBodies;

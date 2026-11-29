@@ -98,6 +98,15 @@ export function setGravityPreset(game, name) {
 export function resetWorld(game) {
   game.world.bodies.length = 0;
   game.world.joints.length = 0;
+  // World generation: the renderer keys meshes by body id, and the id
+  // counters restart at 1 below — without a generation bump the view kept
+  // the boot world's meshes (starter-tower beams, the wrecking ball) and
+  // draped them over the challenge bodies reusing those ids. That stale-
+  // mesh bug is what made the live rocket render as a jumble of wood and a
+  // purple disc while the physics sat perfectly still (user playtest
+  // 29 Nov: "roketnya gk kek lazim"). The renderer clears its maps when
+  // this changes.
+  game.world.generation = (game.world.generation ?? 0) + 1;
   game.world.events.length = 0;
   game.world.time = 0;
   game.world.step = 0;
