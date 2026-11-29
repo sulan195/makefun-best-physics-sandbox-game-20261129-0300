@@ -11,21 +11,42 @@ export const GRAVITY_PRESETS = {
 };
 
 export const PARTS = [
-  { id: 'beam', name: 'Beam', shape: 'box', w: 4, h: 0.6, material: 'wood', desc: 'Long wooden beam — the tower builder.' },
-  { id: 'plate', name: 'Plate', shape: 'box', w: 3, h: 0.3, material: 'wood', desc: 'Flat wooden plate — floors and roofs.' },
-  { id: 'girder', name: 'Girder', shape: 'box', w: 5, h: 0.5, material: 'steel', desc: 'Steel girder — strong, heavy, hard to break.' },
-  { id: 'wheel', name: 'Wheel', shape: 'circle', r: 1.1, material: 'rubber', motor: true, desc: 'Motor wheel — drives with A/D.' },
-  { id: 'ball', name: 'Ball', shape: 'circle', r: 0.9, material: 'boulder', desc: 'Heavy boulder ball — wrecking ammo.' },
-  { id: 'tnt', name: 'TNT', shape: 'box', w: 1, h: 1, material: 'tnt', desc: 'Explodes on hard impact or when broken.' },
-  { id: 'balloon', name: 'Balloon', shape: 'circle', r: 1.2, material: 'balloon', desc: 'Floats up — lift for crazy builds.' },
-  { id: 'rope', name: 'Rope', shape: 'joint', desc: 'Drag between two bodies to tie them with rope.' },
-  { id: 'spring', name: 'Spring', shape: 'joint', desc: 'Drag between two bodies to link them with a spring.' },
-  { id: 'piston', name: 'Piston', shape: 'box', w: 2, h: 0.6, material: 'steel', desc: 'Extends once — push things apart.' },
-  { id: 'bumper', name: 'Bumper', shape: 'circle', r: 0.7, material: 'rubber', desc: 'Super-bouncy bumper ball.' },
-  { id: 'anchor', name: 'Anchor', shape: 'box', w: 1, h: 1, material: 'steel', fixed: true, desc: 'Bolted to the world — build from it.' },
+  { id: 'beam', name: 'Beam', shape: 'box', w: 4, h: 0.6, material: 'wood', cost: 15, desc: 'Long wooden beam — the tower builder.' },
+  { id: 'plate', name: 'Plate', shape: 'box', w: 3, h: 0.3, material: 'wood', cost: 10, desc: 'Flat wooden plate — floors and roofs.' },
+  { id: 'girder', name: 'Girder', shape: 'box', w: 5, h: 0.5, material: 'steel', cost: 40, desc: 'Steel girder — strong, heavy, hard to break.' },
+  { id: 'wheel', name: 'Wheel', shape: 'circle', r: 1.1, material: 'rubber', motor: true, cost: 35, desc: 'Motor wheel — drives with A/D.' },
+  { id: 'ball', name: 'Ball', shape: 'circle', r: 0.9, material: 'boulder', cost: 12, desc: 'Heavy boulder ball — wrecking ammo.' },
+  { id: 'tnt', name: 'TNT', shape: 'box', w: 1, h: 1, material: 'tnt', cost: 30, desc: 'Explodes on hard impact or when broken.' },
+  { id: 'balloon', name: 'Balloon', shape: 'circle', r: 1.2, material: 'balloon', cost: 20, desc: 'Floats up — lift for crazy builds.' },
+  { id: 'rope', name: 'Rope', shape: 'joint', cost: 8, desc: 'Drag between two bodies to tie them with rope.' },
+  { id: 'spring', name: 'Spring', shape: 'joint', cost: 14, desc: 'Drag between two bodies to link them with a spring.' },
+  { id: 'piston', name: 'Piston', shape: 'box', w: 2, h: 0.6, material: 'steel', cost: 45, desc: 'Extends once — push things apart.' },
+  { id: 'bumper', name: 'Bumper', shape: 'circle', r: 0.7, material: 'rubber', cost: 16, desc: 'Super-bouncy bumper ball.' },
+  { id: 'anchor', name: 'Anchor', shape: 'box', w: 1, h: 1, material: 'steel', fixed: true, cost: 25, desc: 'Bolted to the world — build from it.' },
 ];
 
-export const CHALLENGE_NAMES = ['bridge', 'tower', 'domino', 'catapult', 'derby', 'free'];
+// Build budget per challenge (Foundry-of-Force economy: parts cost, the pool is
+// finite, deleting a placed part refunds it). Free Play is the open sandbox.
+export const CHALLENGE_BUDGETS = {
+  bridge: 600, tower: 800, domino: 500, catapult: 500, derby: 700, rocket: 700, free: Infinity,
+};
+
+// In-world mission markers (the pack's dashed-zone language): the goal made
+// visible inside the scene, not just described in the side card.
+export const CHALLENGE_ZONES = {
+  bridge: [{ kind: 'vline', x: 7, y0: 4.3, y1: 16, label: 'FINISH →' }],
+  tower: [{ kind: 'hline', y: 12, x0: -24, x1: 24, label: 'HEIGHT 12 — HOLD THE TOP ABOVE' }],
+  domino: [{ kind: 'box', x0: -28.5, y0: 0, x1: 8, y1: 6.5, label: 'CHAIN ZONE' }],
+  catapult: [{ kind: 'box', x0: 2.5, y0: 0, x1: 20, y1: 7, label: 'TARGET RANGE' }],
+  derby: [{ kind: 'box', x0: -30, y0: 0, x1: 30, y1: 20, label: 'DERBY ARENA' }],
+  rocket: [
+    { kind: 'hline', y: 18, x0: -14, x1: 14, label: '★ ALTITUDE 18' },
+    { kind: 'hline', y: 34, x0: -14, x1: 14, label: '★★★ ALTITUDE 34' },
+  ],
+  free: [],
+};
+
+export const CHALLENGE_NAMES = ['bridge', 'tower', 'domino', 'catapult', 'derby', 'rocket', 'free'];
 
 export function createGame(opts = {}) {
   const game = {
@@ -37,6 +58,12 @@ export function createGame(opts = {}) {
     feats: new Set(),
     challenge: 'free',
     challengeState: null,
+    budget: Infinity,
+    spent: 0,
+    zones: [],
+    result: null,
+    stressView: false,
+    blueprintView: false,
     selectedMaterial: 'wood',
     selectedPart: 'beam',
     gravityPreset: 'earth',
@@ -85,6 +112,8 @@ export function resetWorld(game) {
   game.world._eventsSeen = 0;
   game.score = 0;
   game.time = 0;
+  game.spent = 0;
+  game.result = null;
   game._towerHold = 0;
   game._dominoFallen = 0;
   game._derbyElapsed = 0;
@@ -104,8 +133,20 @@ export function loadChallenge(game, name) {
   if (!CHALLENGE_NAMES.includes(name)) name = 'free';
   resetWorld(game);
   game.challenge = name;
+  // Each mode flies its own sky: the renderer keys its backdrop off this theme
+  // (highway day, dusk foundry, room interior, desert noon, junkyard sunset,
+  // ocean coast) instead of one shared set.
+  game.backdropTheme = {
+    bridge: 'highway', tower: 'dusk', domino: 'room', catapult: 'desert',
+    derby: 'junk', rocket: 'coast', free: 'dusk',
+  }[name] || 'dusk';
   game.challengeState = { started: false, done: false, stars: 0, elapsed: 0 };
+  game.budget = CHALLENGE_BUDGETS[name] ?? Infinity;
+  game.zones = CHALLENGE_ZONES[name] || [];
   game.score = 0;
+  game.rocket = null;
+  game._rocketLaunched = false;
+  game._rocketPeak = 0;
   const w = game.world;
   if (name === 'bridge') {
     // Two cliffs with a 14-unit gap; the truck must cross on a player-built bridge.
@@ -134,6 +175,9 @@ export function loadChallenge(game, name) {
       const x = -20 + i * 3.6;
       addBody(w, { shape: 'circle', x, y: 24 + (i % 3) * 3, r: 0.9, material: i % 3 === 0 ? 'rubber' : 'boulder', group: 'derby' });
     }
+  } else if (name === 'rocket') {
+    groundSlab(w, 0, -0.5, 64, 1);
+    spawnPreset(game, 'rocketPad');
   } else {
     groundSlab(w, 0, -0.5, 64, 1);
   }
@@ -207,6 +251,32 @@ export function spawnPreset(game, name) {
     addBody(w, { shape: 'box', x: 2.9, y: 1, w: 1, h: 1, material: 'tnt', health: 40, group: 'domino' });
     // Light wooden bell: the blast must fling it >2 units to ring.
     addBody(w, { shape: 'circle', x: 6.4, y: 1.4, r: 1.4, material: 'wood', group: 'bell' });
+    return true;
+  }
+  if (name === 'rocketPad') {
+    // Launch pad: twin fixed towers + crossbar the rocket rests on. The rocket is
+    // a pin-jointed stack (fins, core, side tanks, diamond nose) whose core carries
+    // a disarmed thruster — modes.js lights it (until = now + burn) when GO is hit.
+    addBody(w, { shape: 'box', x: -2.4, y: 2, w: 0.7, h: 4, material: 'steel', fixed: true, group: 'level' });
+    addBody(w, { shape: 'box', x: 2.4, y: 2, w: 0.7, h: 4, material: 'steel', fixed: true, group: 'level' });
+    addBody(w, { shape: 'box', x: 0, y: 4.15, w: 5.6, h: 0.35, material: 'steel', fixed: true, group: 'level' });
+    addBody(w, { shape: 'box', x: -2.4, y: 4.9, w: 0.5, h: 1.1, material: 'glass', fixed: true, group: 'level' });
+    addBody(w, { shape: 'box', x: 2.4, y: 4.9, w: 0.5, h: 1.1, material: 'glass', fixed: true, group: 'level' });
+    const core = addBody(w, {
+      shape: 'box', x: 0, y: 6.3, w: 1.3, h: 3.8, material: 'steel', group: 'rocket',
+      userData: { thruster: { power: 95, until: -1 } },
+    });
+    const nose = addBody(w, { shape: 'box', x: 0, y: 8.75, w: 1.0, h: 1.0, angle: Math.PI / 4, material: 'steel', group: 'rocket' });
+    const finL = addBody(w, { shape: 'box', x: -1.0, y: 5.2, w: 0.5, h: 1.5, angle: 0.3, material: 'wood', group: 'rocket' });
+    const finR = addBody(w, { shape: 'box', x: 1.0, y: 5.2, w: 0.5, h: 1.5, angle: -0.3, material: 'wood', group: 'rocket' });
+    const tankL = addBody(w, { shape: 'box', x: -1.05, y: 6.4, w: 0.7, h: 2.4, material: 'steel', group: 'rocket' });
+    const tankR = addBody(w, { shape: 'box', x: 1.05, y: 6.4, w: 0.7, h: 2.4, material: 'steel', group: 'rocket' });
+    addJoint(w, { kind: 'pin', a: core.id, b: nose.id, ax: 0, ay: 1.9, bx: 0, by: -0.5, rest: 0 });
+    addJoint(w, { kind: 'pin', a: core.id, b: finL.id, ax: -0.65, ay: -1.1, bx: 0.3, by: 0.4, rest: 0 });
+    addJoint(w, { kind: 'pin', a: core.id, b: finR.id, ax: 0.65, ay: -1.1, bx: -0.3, by: 0.4, rest: 0 });
+    addJoint(w, { kind: 'pin', a: core.id, b: tankL.id, ax: -0.65, ay: 0.1, bx: 0.35, by: 0, rest: 0 });
+    addJoint(w, { kind: 'pin', a: core.id, b: tankR.id, ax: 0.65, ay: 0.1, bx: -0.35, by: 0, rest: 0 });
+    game.rocket = { coreId: core.id };
     return true;
   }
   if (name === 'bridgeDeck') {

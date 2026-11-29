@@ -78,13 +78,15 @@ export function attachInput(canvas, game, hooks, toWorld) {
     if (k === 'b') { if (hooks.onKey) hooks.onKey('bomb'); return; }
     if (k === 'q') { if (hooks.onKey) hooks.onKey('quake'); return; }
     if (k === 's') { if (hooks.onKey) hooks.onKey('slowmo'); return; }
+    if (k === 'v') { if (hooks.onKey) hooks.onKey('stress'); return; }
+    if (k === 'c') { if (hooks.onKey) hooks.onKey('blueprint'); return; }
     if (k === 'w') { if (hooks.onKey) hooks.onKey('wrecking'); return; }
     if (k === 'r') { ghostAngle += Math.PI / 12; if (hooks.onKey) hooks.onKey('rotate'); return; }
     if (k === 'p' || k === 'escape') { if (hooks.onKey) hooks.onKey('pause'); return; }
     if (k === 'm') { if (hooks.onKey) hooks.onKey('mute'); return; }
     if (k === 'delete' || k === 'backspace') { if (game.cursor && hooks.onDelete) hooks.onDelete(game.cursor.x, game.cursor.y); return; }
     if (k === 'shift') { panSpace = true; return; }
-    const num = parseInt(k, 10);
+    const num = k === '0' ? 10 : k === '-' ? 11 : k === '=' ? 12 : parseInt(k, 10);
     if (num >= 1 && num <= PART_KEYS.length && hooks.onSelectPart) hooks.onSelectPart(PART_KEYS[num - 1]);
   }
 

@@ -3,12 +3,12 @@
 // scene, renders it, and sets window.__shotReady instead of running the loop.
 import * as THREE from 'three';
 import { addBody, addJoint, applyExplosion, bodyAt, contactManifold, stepWorld } from './physics.js';
-import { createGame, loadChallenge, setGravityPreset, spawnPreset } from './world.js';
-import { checkFeats, updateChallenge } from './modes.js';
+import { createGame, loadChallenge, setGravityPreset, spawnPreset, PARTS } from './world.js';
+import { checkFeats, updateChallenge, CHALLENGES } from './modes.js';
 import { createRenderer, renderFrame } from './render3d.js';
 import { attachInput } from './input.js';
 import { createAudio } from './audio.js';
-import { addPopup, buildUI, refreshChallengePanel, showToast, updateHUD } from './ui.js';
+import { addPopup, buildMenu, buildUI, refreshChallengePanel, showToast, updateHUD } from './ui.js';
 import { stageShot, SHOT_CAMERAS } from './shots.js';
 
 const STEP = 1 / 120;
@@ -19,6 +19,8 @@ const params = new URLSearchParams(window.location.search);
 const shotName = params.get('shot');
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isInteger(seedParam) ? seedParam : 1337;
+const stepsParam = Number.parseInt(params.get('steps') ?? '', 10);
+const shotSteps = Number.isInteger(stepsParam) ? stepsParam : null;
 
 const canvas = document.getElementById('game');
 const status = document.getElementById('status');
@@ -66,6 +68,14 @@ export function createApp(opts = {}) {
 
   function placePart(part, x, y, angle) {
     const w = game.world;
+    // Build economy: every part costs against the challenge budget (Free Play
+    // is unlimited). Blocked placements say so instead of silently failing.
+    const def = PARTS.find((p) => p.id === part);
+    const cost = def ? (def.cost ?? 0) : 0;
+    if (Number.isFinite(game.budget) && (game.spent ?? 0) + cost > game.budget) {
+      showToast(game, `Out of budget — ${def ? def.name : part} costs $${cost}, $${Math.max(0, game.budget - (game.spent ?? 0))} left. Delete a part to refund it.`);
+      return;
+    }
     const snap = (v) => Math.round(v * 2) / 2;
     const sx = Math.max(-30, Math.min(30, snap(x)));
     const sy = Math.max(1, Math.min(34, snap(y)));
@@ -109,6 +119,10 @@ export function createApp(opts = {}) {
         addJoint(w, { kind: 'pin', a: placed.id, b: other.id, ax: la.x, ay: la.y, bx: lb.x, by: lb.y, rest: 0 });
       }
     }
+    if (placed) {
+      game.spent = (game.spent ?? 0) + cost;
+      placed.userData = { ...(placed.userData || {}), cost };
+    }
     audio.play('thunk', { volume: 0.5 });
   }
 
@@ -139,8 +153,15 @@ export function createApp(opts = {}) {
     } else if (action === 'slowmo') {
       game.slowMo = game.slowMo < 1 ? 1 : 0.25;
       showToast(game, game.slowMo < 1 ? 'Collapse Cam: slow-motion ON' : 'Slow-motion OFF');
+    } else if (action === 'stress') {
+      game.stressView = !game.stressView;
+      showToast(game, game.stressView ? 'Stress view ON — strained joints glow.' : 'Stress view OFF');
+    } else if (action === 'blueprint') {
+      game.blueprintView = !game.blueprintView;
+      showToast(game, game.blueprintView ? 'Blueprint view ON' : 'Blueprint view OFF');
     } else if (action === 'reset') {
       loadChallenge(game, game.challenge);
+      frameChallenge(game.challenge);
       showToast(game, 'Scene reset.');
     } else if (action === 'pause') {
       game.paused = !game.paused;
@@ -160,6 +181,25 @@ export function createApp(opts = {}) {
     }
   }
 
+  // Live framing per mode: each challenge opens composed on its subject (the
+  // staged-shot framing, slightly widened) instead of one generic wide view —
+  // the user playtest found whole rigs (the catapult at x −24) off-screen and
+  // every mode reading as an empty yard.
+  const LIVE_CAMERAS = {
+    bridge: { zoom: 1.35, panX: -0.2, panY: -5.6 },
+    tower: { zoom: 0.95, panX: 0.4, panY: -3.6 },
+    domino: { zoom: 1.3, panX: -1.2, panY: -5.4 },
+    catapult: { zoom: 1.05, panX: -3.0, panY: -3.4 },
+    derby: { zoom: 1.0, panX: 0, panY: -3.8 },
+    rocket: { zoom: 1.1, panX: 0.4, panY: 0.6 },
+    free: { zoom: 1.0, panX: 0, panY: -3.5 },
+  };
+  function frameChallenge(id) {
+    const cam = LIVE_CAMERAS[id] || LIVE_CAMERAS.free;
+    view.zoom = cam.zoom; view.panX = cam.panX; view.panY = cam.panY;
+    view.fitCamera();
+  }
+
   buildUI(game, {
     onSelectPart: (id) => { game.selectedPart = id; },
     onSelectMaterial: (m) => { game.selectedMaterial = m; },
@@ -168,7 +208,9 @@ export function createApp(opts = {}) {
     onChallenge: (id) => {
       loadChallenge(game, id);
       refreshChallengePanel(game);
-      showToast(game, `${id[0].toUpperCase() + id.slice(1)} loaded — build, then press GO.`);
+      frameChallenge(id);
+      const c = CHALLENGES.find((x) => x.id === id);
+      showToast(game, c ? c.howto : 'Build, then press GO.');
     },
     onAction: (a) => doAction(a),
     onMute: () => doAction('mute'),
@@ -182,6 +224,10 @@ export function createApp(opts = {}) {
       if (b && !b.fixed) {
         b.dead = true;
         game.world.debris += 1;
+        // Deleting a part you placed refunds its build cost.
+        if (b.group === 'player' && b.userData && b.userData.cost) {
+          game.spent = Math.max(0, (game.spent ?? 0) - b.userData.cost);
+        }
         audio.play('pop');
       }
     },
@@ -189,7 +235,14 @@ export function createApp(opts = {}) {
       const a = bodyAt(game.world, from.x, from.y);
       const b = bodyAt(game.world, to.x, to.y);
       if (a && b && a !== b) {
+        const def = PARTS.find((p) => p.id === kind);
+        const cost = def ? (def.cost ?? 0) : 0;
+        if (Number.isFinite(game.budget) && (game.spent ?? 0) + cost > game.budget) {
+          showToast(game, `Out of budget — ${kind} costs $${cost}.`);
+          return;
+        }
         addJoint(game.world, { kind, a: a.id, b: b.id });
+        game.spent = (game.spent ?? 0) + cost;
         audio.play('click');
       }
     },
@@ -217,11 +270,26 @@ export function createApp(opts = {}) {
     let bigBreak = false;
     for (const ev of w.events) {
       if (ev.type === 'break') { audio.play('snap', { volume: 0.6 }); bigBreak = true; }
-      else if (ev.type === 'explode') { audio.play('boom'); bigBreak = true; }
+      else if (ev.type === 'explode') {
+        audio.play('boom');
+        bigBreak = true;
+        // In-world event callouts (the pack's SNAP!/BOOM! trick): the physics
+        // narrates itself. Rate-limited so a chain blast stays readable.
+        if (w.time - (game._calloutAt ?? -9) > 0.45) {
+          addPopup(game, ev.x, ev.y + 1.6, 'BOOM!');
+          game._calloutAt = w.time;
+        }
+      }
       else if (ev.type === 'collide' && ev.speed > 10) audio.play('thunk', { volume: 0.4 });
       else if (ev.type === 'land') audio.play('thunk', { volume: 0.25 });
       else if (ev.type === 'score') addPopup(game, ev.x, ev.y, ev.label);
-      else if (ev.type === 'snap') audio.play('creak', { volume: 0.4 });
+      else if (ev.type === 'snap') {
+        audio.play('creak', { volume: 0.4 });
+        if (w.time - (game._calloutAt ?? -9) > 0.8) {
+          addPopup(game, ev.x, ev.y + 1.2, 'SNAP!');
+          game._calloutAt = w.time;
+        }
+      }
     }
     if (bigBreak && game.slowMo === 1 && w.debris > 0 && game.challenge !== 'bridge') {
       // Collapse Cam: a big break briefly drops into slow motion on its own.
@@ -229,7 +297,14 @@ export function createApp(opts = {}) {
       setTimeout(() => { if (game.slowMo < 1) game.slowMo = 1; }, 900);
     }
     const feats = checkFeats(game);
-    for (const f of feats) showToast(game, `Feat unlocked: ${f}`);
+    if (!game.suppressToasts) for (const f of feats) showToast(game, `Feat unlocked: ${f}`);
+    // Hand this step's events to the renderer before clearing: renderFrame runs only
+    // after the whole step loop, so without the stash it would see an empty queue and
+    // normal play would lose every explosion flash, spark and shake. Shot mode stages
+    // its own _shotEvents, so the stash is skipped while suppressToasts is set.
+    if (!game.suppressToasts && w.events.length) {
+      game._shotEvents = (game._shotEvents || []).concat(w.events);
+    }
     w.events.length = 0;
   }
 
@@ -261,16 +336,32 @@ export function createApp(opts = {}) {
 
   function runShot(name) {
     // Frame the action above the toolbar (see SHOT_CAMERAS in shots.js).
+    document.body.classList.add('shot');
+    game.suppressToasts = true;
     const cam = SHOT_CAMERAS[name] || SHOT_CAMERAS.build;
+    game._shotSteps = shotSteps;
     view.zoom = cam.zoom; view.panX = cam.panX; view.panY = cam.panY;
     view.fitCamera();
     stageShot(game, name, seed, () => {
-      // Turn staged score events into visible popups (addPopup lives in consumeEvents;
-      // the shot path never runs the live frame loop, so nothing else consumes them).
+      // Spawn particles, flashes and shake from final-step events BEFORE consumeEvents
+      // clears them to build HUD score popups.
+      renderFrame(view, game, 1 / 60);
       consumeEvents();
+      // Sync every HUD surface with the staged state so nothing contradicts itself:
+      // gravity/material selects follow the game, the challenge panel highlights the
+      // staged challenge, and Best never sits below the staged Score.
+      const grav = document.getElementById('grav-select');
+      if (grav) grav.value = game.gravityPreset;
+      const mat = document.getElementById('mat-select');
+      if (mat && game.selectedMaterial) mat.value = game.selectedMaterial;
+      refreshChallengePanel(game);
+      document.querySelectorAll('#part-row button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.part === game.selectedPart);
+      });
+      if (game.score > game.best) game.best = game.score;
       updateHUD(game);
-      renderFrame(view, game, 1 / 60);
-      renderFrame(view, game, 1 / 60);
+      // Let explosion shockwaves, sparks and trail dust expand into mid-air.
+      for (let i = 0; i < 5; i++) renderFrame(view, game, 1 / 75);
       window.__shotReady = true;
     });
   }
@@ -279,6 +370,18 @@ export function createApp(opts = {}) {
   else {
     if (status) status.textContent = 'Tumbleforge. Build with the toolbar, break it with the wrecking ball.';
     window.addEventListener('resize', () => view.fitCamera());
+    // The forge menu fronts the game: the sim waits paused behind the title
+    // plate until the player picks a mode (the header Menu button reopens it).
+    const menu = buildMenu(game, {
+      onPick: (id) => {
+        loadChallenge(game, id);
+        refreshChallengePanel(game);
+        frameChallenge(id);
+        const c = CHALLENGES.find((x) => x.id === id);
+        showToast(game, c ? c.howto : 'Build, then press GO.');
+      },
+    });
+    menu.open();
     requestAnimationFrame(frame);
   }
   return { game, view };

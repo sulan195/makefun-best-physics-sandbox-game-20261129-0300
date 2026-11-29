@@ -13,14 +13,14 @@ export function mulberry32(seed = 1) {
 }
 
 export const MATERIALS = {
-  wood:    { density: 0.6,  friction: 0.7,  restitution: 0.15, breakForce: 900,   color: 0x9a6b3f, name: 'Wood' },
-  steel:   { density: 2.2,  friction: 0.4,  restitution: 0.1,  breakForce: 4000,  color: 0x8a94a6, name: 'Steel' },
-  rubber:  { density: 0.9,  friction: 1.0,  restitution: 0.75, breakForce: 1200,  color: 0x2e2a33, name: 'Rubber' },
-  glass:   { density: 0.5,  friction: 0.2,  restitution: 0.3,  breakForce: 160,   color: 0x9fd8e8, name: 'Glass' },
-  ice:     { density: 0.55, friction: 0.05, restitution: 0.2,  breakForce: 400,   color: 0xcfeef5, name: 'Ice' },
-  boulder: { density: 3.0,  friction: 0.9,  restitution: 0.05, breakForce: 99999, color: 0x6b6f75, name: 'Boulder' },
-  tnt:     { density: 0.7,  friction: 0.6,  restitution: 0.1,  breakForce: 150,   color: 0xc22e2e, name: 'TNT' },
-  balloon: { density: 0.08, friction: 0.3,  restitution: 0.5,  breakForce: 120,   color: 0xe84a7a, name: 'Balloon' },
+  wood:    { density: 0.6,  friction: 0.7,  restitution: 0.15, breakForce: 900,   color: 0xe29b4c, name: 'Wood' },
+  steel:   { density: 2.2,  friction: 0.4,  restitution: 0.1,  breakForce: 4000,  color: 0xa8c0d8, name: 'Steel' },
+  rubber:  { density: 0.9,  friction: 1.0,  restitution: 0.75, breakForce: 1200,  color: 0x6a5a8c, name: 'Rubber' },
+  glass:   { density: 0.5,  friction: 0.2,  restitution: 0.3,  breakForce: 160,   color: 0x42e8ff, name: 'Glass' },
+  ice:     { density: 0.55, friction: 0.05, restitution: 0.2,  breakForce: 400,   color: 0xe8faff, name: 'Ice' },
+  boulder: { density: 3.0,  friction: 0.9,  restitution: 0.05, breakForce: 99999, color: 0x9c9084, name: 'Boulder' },
+  tnt:     { density: 0.7,  friction: 0.6,  restitution: 0.1,  breakForce: 150,   color: 0xff3b2f, name: 'TNT' },
+  balloon: { density: 0.08, friction: 0.3,  restitution: 0.5,  breakForce: 120,   color: 0xff4d94, name: 'Balloon' },
 };
 
 const MAX_SPEED = 60;
@@ -743,9 +743,20 @@ export function stepWorld(world, dt) {
     if (b.dead || b.fixed) continue;
     const motorActive = !!(b.motor && world.motorOn && (b.motor.power ?? 16) !== 0);
     const pistonDue = !!(b.userData?.piston && !b.userData.piston.extended && world.time > (b.userData.piston.at ?? 0));
-    if (motorActive) {
+    const thrusterActive = !!(b.userData?.thruster && world.time < (b.userData.thruster.until ?? 0));
+    if (motorActive || thrusterActive) {
       if (b.asleep) wake(b, world);
       else b.sleepSteps = 0;
+    }
+    if (thrusterActive && world.step % 6 === 0) {
+      // Exhaust puffs while the thruster burns (renderer turns boost events into
+      // flame + particles); a bigger flare every fifth puff.
+      world.events.push({
+        type: 'boost',
+        x: b.x - b.vx * 0.03,
+        y: b.y - (b.shape === 'circle' ? b.r : b.h / 2) - 0.5,
+        flare: world.step % 30 === 0,
+      });
     }
     if (pistonDue) {
       // Piston: extends once, then holds.
@@ -814,6 +825,13 @@ export function stepWorld(world, dt) {
         // Buoyancy: rises against gravity, plus a gentle wind drift.
         fy = -g.y * 1.6 + g.y * 0.2;
         fx += world.wind * 1.2;
+      }
+      if (b.userData?.thruster && world.time < (b.userData.thruster.until ?? 0)) {
+        // Rocket thruster: constant upward thrust along the body's local up axis
+        // (angle-aware, so a tipping rocket arcs instead of hovering straight).
+        const tp = b.userData.thruster.power ?? 58;
+        fx += -Math.sin(b.angle) * tp;
+        fy += Math.cos(b.angle) * tp;
       }
       b.vx += fx * subDt * (b.invMass > 0 ? 1 : 0);
       b.vy += fy * subDt;

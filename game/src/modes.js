@@ -2,12 +2,13 @@
 // Pure logic over the game object; no DOM, no audio, no imports beyond physics/world helpers.
 
 export const CHALLENGES = [
-  { id: 'bridge', name: 'Bridge Challenge', goal: 'Span the 14-unit gap, then drive the truck across. 3 stars if nothing breaks.' },
-  { id: 'tower', name: 'Tower Challenge', goal: 'Build a player tower whose top stays above height 12 for 10 seconds.' },
-  { id: 'domino', name: 'Domino Run', goal: 'Tip the lever: chain all 12 dominoes, blow the TNT, ring the bell.' },
-  { id: 'catapult', name: 'Catapult Range', goal: 'Launch the boulder and smash the glass targets. Further = more points.' },
-  { id: 'derby', name: 'Destruction Derby', goal: 'Twelve balls drop into the arena. Score debris for 20 seconds.' },
-  { id: 'free', name: 'Free Play', goal: 'Build anything, break everything. Score comes from debris.' },
+  { id: 'bridge', name: 'Bridge Challenge', goal: 'Span the 14-unit gap, then drive the truck across. 3 stars if nothing breaks.', howto: 'How: click a part (Beam/Girder), then click across the gap to place it. Weld a truss, then ▶ Drive the Truck.' },
+  { id: 'tower', name: 'Tower Challenge', goal: 'Build a player tower whose top stays above height 12 for 10 seconds.', howto: 'How: stack Beams & Plates upward — wide base, cross-braces. Keep the top above the HEIGHT 12 line for 10 s.' },
+  { id: 'domino', name: 'Domino Run', goal: 'Tip the lever: chain all 12 dominoes, blow the TNT, ring the bell.', howto: 'How: press ▶ Tip the Lever and watch the chain — or drop a Ball on the first domino yourself.' },
+  { id: 'catapult', name: 'Catapult Range', goal: 'Launch the boulder and smash the glass targets. Further = more points.', howto: 'How: the catapult is pre-built on the left — press 🎯 FIRE. Rebuild the arm longer/heavier for more range.' },
+  { id: 'derby', name: 'Destruction Derby', goal: 'Twelve balls drop into the arena. Score debris for 20 seconds.', howto: 'How: build a crate fort inside the arena first, then ▶ Start the Derby. Debris from YOUR fort scores.' },
+  { id: 'rocket', name: 'Rocket Run', goal: 'Press GO to light the thruster. Fly past altitude 18 for a star — 34 takes all three.', howto: 'How: press 🚀 LAUNCH. Weld Balloons or extra Tanks to the rocket before launch to fly higher.' },
+  { id: 'free', name: 'Free Play', goal: 'Build anything, break everything. Score comes from debris.', howto: 'How: pick a part, click to place it. Drag between two parts to weld a joint. W = wrecking ball, B = bomb.' },
 ];
 
 export const FEATS = [
@@ -40,6 +41,18 @@ function finishChallenge(game, stars) {
   game.challengeState.done = true;
   awardStars(game, stars);
   addScore(game, stars * 100, 0, 18, `CHALLENGE COMPLETE — ${stars} STARS`);
+  // Persistent result record for the big result banner (ui.js renders it):
+  // real end-of-run numbers, the way the pack's BREACHED cards carry stats.
+  const c = CHALLENGES.find((x) => x.id === game.challenge);
+  game.result = {
+    challenge: game.challenge,
+    name: c ? c.name : game.challenge,
+    stars,
+    score: game.score,
+    time: game.challengeState.elapsed,
+    debris: game.world.debris || 0,
+    spent: game.spent || 0,
+  };
 }
 
 export function updateChallenge(game, dt) {
@@ -89,6 +102,7 @@ export function updateChallenge(game, dt) {
       const h = b.y + (b.shape === 'circle' ? b.r : b.h / 2);
       if (h > top) top = h;
     }
+    game._towerTop = top;
     if (top > 12) {
       game._towerHold += dt;
       if (game._towerHold >= 10 && !cs.done) {
@@ -143,6 +157,30 @@ export function updateChallenge(game, dt) {
       const stars = game.score >= 300 ? 3 : game.score >= 150 ? 2 : 1;
       finishChallenge(game, stars);
     }
+  }
+
+  if (game.challenge === 'rocket') {
+    const core = game.rocket && world.bodies.find((b) => b.id === game.rocket.coreId);
+    if (cs.started && core && !game._rocketLaunched) {
+      // GO lights the thruster for one 2.4 s burn.
+      core.userData.thruster.until = world.time + 2.4;
+      game._rocketLaunched = true;
+    }
+    if (core && !core.dead) {
+      game._rocketPeak = Math.max(game._rocketPeak ?? 0, core.y);
+      const peak = game._rocketPeak;
+      const settled = game._rocketLaunched && core.y < 7 && Math.abs(core.vy) < 1.5 && peak > 10;
+      const timedOut = cs.elapsed > 30 && peak > 10;
+      if (!cs.done && (settled || timedOut)) {
+        if (peak >= 18) {
+          addScore(game, Math.round(peak) * 10, core.x, core.y + 3, `PEAK ALTITUDE ${Math.round(peak)}`);
+          finishChallenge(game, peak >= 34 ? 3 : peak >= 26 ? 2 : 1);
+        } else {
+          cs.done = true; // never really left the pad — rebuild and retry
+        }
+      }
+    }
+    return;
   }
 }
 

@@ -170,6 +170,6 @@ test('E15 ice slides farther than wood', () => {
   assert.ok(slide('ice') > slide('wood'), 'ice did not out-slide wood');
 });
 
-test('all six challenges are registered', () => {
-  assert.deepEqual(CHALLENGES.map((c) => c.id), ['bridge', 'tower', 'domino', 'catapult', 'derby', 'free']);
+test('all seven challenges are registered', () => {
+  assert.deepEqual(CHALLENGES.map((c) => c.id), ['bridge', 'tower', 'domino', 'catapult', 'derby', 'rocket', 'free']);
 });
