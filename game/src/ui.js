@@ -131,7 +131,7 @@ const MODE_TAGS = {
 
 // In-scene place tags (Rivet Weather's "Test Site — The Copper Divide").
 const MODE_PLACES = {
-  bridge: 'Test Site — The Gorge', rocket: 'Test Site — The Shallows',
+  bridge: 'Test Site — The Dry Divide', rocket: 'Test Site — The Shallows',
   tower: 'Test Site — The Foundry', free: 'The Open Yard',
 };
 
