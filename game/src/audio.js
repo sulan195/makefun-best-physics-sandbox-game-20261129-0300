@@ -21,12 +21,18 @@ export function createAudio() {
     return ctx;
   }
 
+  // One shared noise buffer, built once — rebuilding (and refilling) a
+  // buffer per effect made collision-heavy moments allocate in bursts
+  // (Luna review, total-polish pass).
+  let _noiseBuf = null;
   function noiseBuffer(seconds) {
     const c = ensure();
     if (!c) return null;
-    const buf = c.createBuffer(1, Math.floor(c.sampleRate * seconds), c.sampleRate);
+    if (_noiseBuf && _noiseBuf.duration >= (seconds || 0)) return _noiseBuf;
+    const buf = c.createBuffer(1, Math.floor(c.sampleRate * Math.max(2, seconds || 0)), c.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    _noiseBuf = buf;
     return buf;
   }
 

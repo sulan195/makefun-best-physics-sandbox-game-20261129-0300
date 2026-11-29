@@ -172,7 +172,15 @@ export function updateChallenge(game, dt) {
       // The ball phase is part of the score now (the goal always promised
       // "then survive the ball" — the old eval paid the stars before it).
       const ball = world.bodies.find((b) => b.group === 'wrecker');
-      if (ball && cs.ballAt === undefined) cs.ballAt = cs.elapsed;
+      if (ball && cs.ballAt === undefined && !cs.ballSpent) {
+        // A ball dropped BEFORE the tower stood can already lie spent on
+        // the ground — surviving it proves nothing. Only a live ball
+        // (still moving or still up high) starts the survival clock;
+        // a spent ball falls back to the no-ball path (Luna review).
+        const speed = Math.hypot(ball.vx || 0, ball.vy || 0);
+        if (speed > 1 || ball.y > 4) cs.ballAt = cs.elapsed;
+        else cs.ballSpent = true;
+      }
       if (cs.ballAt !== undefined) {
         if (cs.elapsed - cs.ballAt >= 6) {
           cs.finalTop = top;
