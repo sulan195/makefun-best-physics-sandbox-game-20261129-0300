@@ -287,9 +287,9 @@ export function spawnPreset(game, name) {
     // Road top is at y=4.3: wheels (r=1) rest at y=5.3, chassis hubs at y=5.3.
     // Wooden chassis (not steel): a 38-mass steel truck hammers the deck apart; the
     // light truck still drives fine and the bridge survives it.
-    const chassis = addBody(w, { shape: 'box', x: -24, y: 5.7, w: 4.4, h: 0.9, material: 'wood', group: 'truck' });
-    const w1 = addBody(w, { shape: 'circle', x: -25.6, y: 5.3, r: 1, material: 'rubber', motor: { power: 12, dir: 1 }, group: 'truck' });
-    const w2 = addBody(w, { shape: 'circle', x: -22.4, y: 5.3, r: 1, material: 'rubber', motor: { power: 12, dir: 1 }, group: 'truck' });
+    const chassis = addBody(w, { shape: 'box', x: -19.5, y: 5.7, w: 4.4, h: 0.9, material: 'wood', group: 'truck' });
+    const w1 = addBody(w, { shape: 'circle', x: -21.1, y: 5.3, r: 1, material: 'rubber', motor: { power: 12, dir: 1 }, group: 'truck' });
+    const w2 = addBody(w, { shape: 'circle', x: -17.9, y: 5.3, r: 1, material: 'rubber', motor: { power: 12, dir: 1 }, group: 'truck' });
     addJoint(w, { kind: 'pin', a: chassis.id, b: w1.id, ax: -1.6, ay: -0.4, bx: 0, by: 0, rest: 0 });
     addJoint(w, { kind: 'pin', a: chassis.id, b: w2.id, ax: 1.6, ay: -0.4, bx: 0, by: 0, rest: 0 });
     game.truck = { chassisId: chassis.id, wheelIds: [w1.id, w2.id] };

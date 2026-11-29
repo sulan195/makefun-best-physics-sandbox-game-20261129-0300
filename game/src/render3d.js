@@ -973,6 +973,11 @@ function meshFor(body) {
       mesh = new THREE.Mesh(cylGeo(body.r), materialFor(body));
     }
     if (body.motor) {
+      // A driven wheel must read as a TYRE: near-black rubber with a bright
+      // hub and spoke. It used to render in the raw rubber material colour
+      // (purple 0x6a5a8c) — a plain purple disc, the "roda muter kesamping"
+      // eyesore from the user's playtest.
+      mesh.material = new THREE.MeshStandardMaterial({ color: 0x23242a, roughness: 0.92, metalness: 0.05 });
       const hubMat = new THREE.MeshStandardMaterial({ color: 0xe6eef8, roughness: 0.32, metalness: 0.7 });
       const hubGeo = new THREE.CylinderGeometry(body.r * 0.38, body.r * 0.38, DEPTH + 0.7, 14);
       hubGeo.rotateX(Math.PI / 2);
@@ -993,20 +998,37 @@ function meshFor(body) {
       );
       mesh.add(band);
     } else if (body.group === 'vehicle' || body.group === 'truck') {
-      // Cab silhouette, cyan windshield, warm headlight + volumetric beam cone, red taillight.
-      const cabColor = body.group === 'truck' ? 0xf0a848 : 0xdbe9f8;
+      // Vehicle dressing: painted chassis (the raw wood/steel slab read as a
+      // crate, not a vehicle), cab at the FRONT (+x = direction of travel),
+      // cyan windshield, warm headlight + beam cone, red taillight. The truck
+      // also gets a wooden cargo bed at the rear.
+      const isTruck = body.group === 'truck';
+      mesh.material = new THREE.MeshStandardMaterial({
+        color: isTruck ? 0x2e3138 : 0x1f8a80, roughness: 0.45, metalness: 0.3,
+      });
+      if (isTruck) {
+        const bed = new THREE.Mesh(
+          new THREE.BoxGeometry(body.w * 0.52, body.h * 0.8, DEPTH * 0.92),
+          new THREE.MeshStandardMaterial({ color: 0x9a6a38, roughness: 0.8, metalness: 0.02 }),
+        );
+        bed.position.set(-body.w * 0.22, body.h * 0.85, 0);
+        bed.castShadow = true;
+        mesh.add(bed);
+      }
+      const cabColor = isTruck ? 0xf0a848 : 0x2fbfae;
       const cab = new THREE.Mesh(
-        new THREE.BoxGeometry(body.w * 0.46, body.h * 0.82, DEPTH * 0.88),
+        new THREE.BoxGeometry(body.w * 0.34, body.h * 0.95, DEPTH * 0.88),
         new THREE.MeshStandardMaterial({ color: cabColor, roughness: 0.4, metalness: 0.45 }),
       );
-      cab.position.set(body.w * 0.06, body.h * 0.85, 0);
+      cab.position.set(body.w * 0.3, body.h * 0.9, 0);
+      cab.castShadow = true;
       mesh.add(cab);
 
       const glass = new THREE.Mesh(
-        new THREE.BoxGeometry(body.w * 0.14, body.h * 0.56, DEPTH * 0.9),
+        new THREE.BoxGeometry(body.w * 0.1, body.h * 0.6, DEPTH * 0.9),
         new THREE.MeshBasicMaterial({ color: 0x62f2ff }),
       );
-      glass.position.set(body.w * 0.26, body.h * 0.88, 0);
+      glass.position.set(body.w * 0.44, body.h * 0.95, 0);
       mesh.add(glass);
 
       const headLamp = new THREE.Mesh(
