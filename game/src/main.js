@@ -188,7 +188,7 @@ export function createApp(opts = {}) {
   // the user playtest found whole rigs (the catapult at x −24) off-screen and
   // every mode reading as an empty yard.
   const LIVE_CAMERAS = {
-    bridge: { zoom: 1.35, panX: -0.2, panY: -5.6 },
+    bridge: { zoom: 1.25, panX: -2.6, panY: -5.6 },
     tower: { zoom: 0.95, panX: 0.4, panY: -3.6 },
     domino: { zoom: 1.3, panX: -1.2, panY: -5.4 },
     catapult: { zoom: 1.05, panX: -3.0, panY: -3.4 },

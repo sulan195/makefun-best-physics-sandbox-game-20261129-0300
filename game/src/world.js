@@ -127,6 +127,8 @@ export function resetWorld(game) {
   game._towerHold = 0;
   game._dominoFallen = 0;
   game._derbyElapsed = 0;
+  game._derbyDropped = 0;
+  game._derbyDropTimer = 0;
   game._derbyDebrisScore = 0;
   game._catapultScored = false;
   game._bridgeBroken = 0;
@@ -181,10 +183,11 @@ export function loadChallenge(game, name) {
     groundSlab(w, 0, -0.5, 64, 1);
     groundSlab(w, -31, 10, 2, 20);
     groundSlab(w, 31, 10, 2, 20);
-    for (let i = 0; i < 12; i++) {
-      const x = -20 + i * 3.6;
-      addBody(w, { shape: 'circle', x, y: 24 + (i % 3) * 3, r: 0.9, material: i % 3 === 0 ? 'rubber' : 'boulder', group: 'derby' });
-    }
+    // The 12 derby balls are NOT pre-spawned: they used to hang at y 24-30
+    // from the moment the mode loaded (raining on the player while the
+    // howto still said "build your fort first", and the 20 s derby clock
+    // ran out before Start was ever pressed). modes.js now drops them one
+    // by one after Start, and the clock only runs from Start.
   } else if (name === 'rocket') {
     groundSlab(w, 0, -0.5, 64, 1);
     spawnPreset(game, 'rocketPad');

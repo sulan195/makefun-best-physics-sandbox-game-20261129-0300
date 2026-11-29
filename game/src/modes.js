@@ -1,5 +1,6 @@
 // Tumbleforge — challenge rules, scoring, stars and feats.
 // Pure logic over the game object; no DOM, no audio, no imports beyond physics/world helpers.
+import { addBody } from './physics.js';
 
 export const CHALLENGES = [
   { id: 'bridge', name: 'Bridge Challenge', goal: 'Span the 14-unit gap, then drive the truck across. 3 stars if nothing breaks.', howto: 'How: click a part (Beam/Girder), then click across the gap to place it. Weld a truss, then ▶ Drive the Truck.' },
@@ -152,10 +153,22 @@ export function updateChallenge(game, dt) {
   }
 
   if (game.challenge === 'derby') {
-    game._derbyElapsed += dt;
-    if (game._derbyElapsed >= 20 && !cs.done) {
-      const stars = game.score >= 300 ? 3 : game.score >= 150 ? 2 : 1;
-      finishChallenge(game, stars);
+    // The derby clock and the ball drops run only after Start (GO): before
+    // that the player is building a fort and the arena must stay quiet.
+    if (cs.started && !cs.done) {
+      game._derbyElapsed += dt;
+      game._derbyDropped = game._derbyDropped ?? 0;
+      game._derbyDropTimer = (game._derbyDropTimer ?? 0) + dt;
+      if (game._derbyDropped < 12 && game._derbyDropTimer >= 1.1) {
+        game._derbyDropTimer = 0;
+        const i = game._derbyDropped;
+        addBody(world, { shape: 'circle', x: -20 + i * 3.6, y: 26, r: 0.9, material: i % 3 === 0 ? 'rubber' : 'boulder', group: 'derby' });
+        game._derbyDropped += 1;
+      }
+      if (game._derbyElapsed >= 20) {
+        const stars = game.score >= 300 ? 3 : game.score >= 150 ? 2 : 1;
+        finishChallenge(game, stars);
+      }
     }
   }
 
