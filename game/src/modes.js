@@ -2,14 +2,15 @@
 // Pure logic over the game object; no DOM, no audio, no imports beyond physics/world helpers.
 import { addBody } from './physics.js';
 
+// Four modes, focused the way the mid-pack leaders focus: three trials with
+// distinct physics verbs (span, lift, topple) plus the open yard. Domino,
+// Catapult and Derby were cut on the user's order (30 Nov) — breadth was
+// diluting every scene; their world presets stay dormant in world.js.
 export const CHALLENGES = [
-  { id: 'bridge', name: 'Bridge Challenge', goal: 'Span the 14-unit gap, then drive the truck across. 3 stars if nothing breaks.', howto: 'How: click Beam/Girder, then click across the gap to place it. Drag between parts to weld a truss, then ▶ Drive the Truck.' },
-  { id: 'tower', name: 'Tower Challenge', goal: 'Build a player tower whose top stays above height 12 for 10 seconds.', howto: 'How: stack Beams & Plates upward — wide base, cross-braces. Keep the top above the HEIGHT 12 line for 10 s.' },
-  { id: 'domino', name: 'Domino Run', goal: 'Tip the lever: chain all 12 dominoes, blow the TNT, ring the bell.', howto: 'How: press ▶ Tip the Lever and watch the chain — or drop a Ball on the first domino yourself.' },
-  { id: 'catapult', name: 'Catapult Range', goal: 'Launch the boulder and smash the glass targets. Further = more points.', howto: 'How: press 🎯 FIRE. The arm throws harder the more weight is welded to it — bolt Girders and heavy parts onto the arm. The bare arm falls short.' },
-  { id: 'derby', name: 'Destruction Derby', goal: 'Twelve balls drop into the arena. Score debris for 20 seconds.', howto: 'How: build a crate fort inside the arena first, then ▶ Start the Derby. Debris from YOUR fort scores during the 20-second round.' },
-  { id: 'rocket', name: 'Rocket Run', goal: 'Press LAUNCH to light the thruster. Fly past altitude 18 for a star — 34 takes all three.', howto: 'How: press 🚀 LAUNCH. Weld Balloons to the rocket before launch to fly higher.' },
-  { id: 'free', name: 'Free Play', goal: 'Build anything, break everything. Score comes from debris.', howto: 'How: pick a part, click to place it. Drag between two parts to weld a joint. W = wrecking ball, B = bomb.' },
+  { id: 'bridge', name: 'Span Trial', goal: 'Get the truck across the gorge. The span is 14 units — and three stars ride on nothing breaking.', howto: 'Click a Beam or Girder, then click across the gap to place it. Drag between parts to weld a truss. The truck drives when you say so.' },
+  { id: 'rocket', name: 'Lift Trial', goal: 'Get the rocket past altitude 18 — 34 takes all three stars.', howto: 'The bare rocket falls short. Weld Balloons onto the stack before launch to climb higher.' },
+  { id: 'tower', name: 'Topple Trial', goal: 'Raise a tower whose top holds above the HEIGHT 12 line for 10 seconds — then survive the ball.', howto: 'Stack Beams and Plates upward: wide base, cross-braces. When the tower stands, drop the wrecking ball and see what holds.' },
+  { id: 'free', name: 'Open Yard', goal: 'Build anything. Break everything. Score comes from debris.', howto: 'Pick a part, click to place it. Drag between two parts to weld a joint. W drops the wrecking ball, B drops a bomb.' },
 ];
 
 export const FEATS = [

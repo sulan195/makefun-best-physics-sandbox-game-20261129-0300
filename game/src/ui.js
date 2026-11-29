@@ -125,8 +125,14 @@ function markSelected(game) {
 }
 
 const MODE_TAGS = {
-  bridge: 'Span & Drive', tower: 'Build Tall', domino: 'Chain Reaction',
-  catapult: 'Launch & Smash', derby: 'Total Wreck', rocket: 'Reach Orbit', free: 'Open Sandbox',
+  bridge: 'Trial 01 · Through the Gap', rocket: 'Trial 02 · Into the Sky',
+  tower: 'Trial 03 · Stand & Fall', free: 'The Open Yard',
+};
+
+// In-scene place tags (Rivet Weather's "Test Site — The Copper Divide").
+const MODE_PLACES = {
+  bridge: 'Test Site — The Gorge', rocket: 'Test Site — The Shallows',
+  tower: 'Test Site — The Foundry', free: 'The Open Yard',
 };
 
 // Title / menu screen: mode cards for every challenge (with the player's stars),
@@ -197,13 +203,10 @@ export function buildMenu(game, hooks) {
 // Contextual mission actions: each mode's card carries its own verbs, wired to
 // the same action handlers as the workbench buttons.
 const CHAL_ACTIONS = {
-  bridge: [{ action: 'go', label: '▶ Drive the Truck', primary: true }],
-  tower: [{ action: 'wrecking', label: '🏗 Drop the Wrecking Ball', primary: true }],
-  domino: [{ action: 'go', label: '▶ Tip the Lever', primary: true }],
-  catapult: [{ action: 'go', label: '🎯 FIRE the Catapult', primary: true }],
-  derby: [{ action: 'go', label: '▶ Start the Derby', primary: true }],
-  rocket: [{ action: 'go', label: '🚀 LAUNCH', primary: true }],
-  free: [{ action: 'wrecking', label: '🏗 Wrecking Ball', primary: true }],
+  bridge: [{ action: 'go', label: 'Drive the Truck', primary: true }],
+  rocket: [{ action: 'go', label: 'LAUNCH', primary: true }],
+  tower: [{ action: 'wrecking', label: 'Drop the Wrecking Ball', primary: true }],
+  free: [{ action: 'wrecking', label: 'Wrecking Ball', primary: true }],
 };
 
 export function refreshChallengePanel(game) {  document.querySelectorAll('#chal-list .chal').forEach((btn) => {
@@ -219,6 +222,10 @@ export function refreshChallengePanel(game) {  document.querySelectorAll('#chal-
     goal.textContent = c ? c.goal : 'Free Play — build anything, break everything.';
     const nameEl = document.getElementById('chal-name');
     if (nameEl) nameEl.textContent = c ? c.name : 'Free Play';
+    const kickEl = document.getElementById('chal-kicker');
+    if (kickEl) kickEl.textContent = c ? (MODE_TAGS[c.id] || '') : '';
+    const tagEl = document.getElementById('stage-tag');
+    if (tagEl) tagEl.textContent = c ? (MODE_PLACES[c.id] || '') : '';
     const howEl = document.getElementById('chal-howto');
     if (howEl) howEl.textContent = c ? (c.howto || '') : '';
   }
@@ -272,7 +279,7 @@ export function updateHUD(game) {
   setText('tele-stress', `${stressPct}%`);
   // Budget remaining (economy): infinite in Free Play, dollars elsewhere.
   const remaining = (game.budget ?? Infinity) - (game.spent ?? 0);
-  setText('tele-budget', Number.isFinite(remaining) ? `$${Math.max(0, remaining)} / $${game.budget}` : '∞');
+  setText('tele-budget', Number.isFinite(remaining) ? `$${Math.max(0, remaining)}/$${game.budget}` : '∞');
   const budgetEl = document.getElementById('tele-budget');
   if (budgetEl && Number.isFinite(remaining)) {
     budgetEl.style.color = remaining <= 0 ? '#f87171' : remaining < (game.budget * 0.2) ? '#fbbf24' : '';
