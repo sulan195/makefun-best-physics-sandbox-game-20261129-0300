@@ -195,12 +195,6 @@ export function loadChallenge(game, name) {
   } else if (name === 'rocket') {
     groundSlab(w, 0, -0.5, 64, 1);
     spawnPreset(game, 'rocketPad');
-  } else if (name === 'free') {
-    groundSlab(w, 0, -0.5, 64, 1);
-    // Free Play used to load a bare slab — the mode read as an empty stage
-    // (jury: "PARTS 1, no example construction"). It now opens on the
-    // starter tower: instant content, and something to wreck.
-    spawnPreset(game, 'starterTower');
   } else {
     groundSlab(w, 0, -0.5, 64, 1);
   }

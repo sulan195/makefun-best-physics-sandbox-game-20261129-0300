@@ -163,6 +163,7 @@ export function createApp(opts = {}) {
       showToast(game, game.blueprintView ? 'Blueprint view ON' : 'Blueprint view OFF');
     } else if (action === 'reset') {
       loadChallenge(game, game.challenge);
+      if (game.challenge === 'free') spawnPreset(game, 'starterTower');
       frameChallenge(game.challenge);
       showToast(game, 'Scene reset.');
     } else if (action === 'pause') {
@@ -209,6 +210,11 @@ export function createApp(opts = {}) {
     onWind: (v) => { game.world.wind = v; game.wind = v; },
     onChallenge: (id) => {
       loadChallenge(game, id);
+      // Free Play opens on the starter tower (instant content + something to
+      // wreck) instead of a bare slab. Spawned HERE, not in loadChallenge:
+      // createGame() also loads 'free', and a preset tower inside every
+      // fresh game world silently wrecked E1/E10/E14 in the test suite.
+      if (id === 'free') spawnPreset(game, 'starterTower');
       refreshChallengePanel(game);
       frameChallenge(id);
       const c = CHALLENGES.find((x) => x.id === id);
@@ -378,6 +384,7 @@ export function createApp(opts = {}) {
     const menu = buildMenu(game, {
       onPick: (id) => {
         loadChallenge(game, id);
+        if (id === 'free') spawnPreset(game, 'starterTower');
         refreshChallengePanel(game);
         frameChallenge(id);
         const c = CHALLENGES.find((x) => x.id === id);
