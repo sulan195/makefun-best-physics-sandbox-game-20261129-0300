@@ -35,6 +35,7 @@ export function createApp(opts = {}) {
   const game = createGame({ seed: opts.seed ?? seed });
   game.best = readBest();
   const audio = createAudio();
+  window.__tfAudio = audio; // probe handle (audio state checks in tests)
   let view;
   try {
     view = createRenderer(canvas);
@@ -331,6 +332,15 @@ export function createApp(opts = {}) {
       game.time += dt;
     }
     game.fps = dt > 0 ? Math.round(1 / Math.max(dt, 1 / 240)) : 60;
+    // Continuous sounds follow the sim: the truck's engine while it
+    // drives, the rocket's roar while the thruster burns (and a soft
+    // wind hiss while it falls back through the air).
+    const chassisB = game.truck && game.world.bodies.find((b) => b.id === game.truck.chassisId);
+    audio.setEngine(!!(game.world.motorOn && chassisB && !chassisB.dead), Math.min(1, Math.abs(chassisB?.vx ?? 0) / 6));
+    const coreB = game.rocket && game.world.bodies.find((b) => b.id === game.rocket.coreId);
+    const burning = !!(coreB && coreB.userData?.thruster && coreB.userData.thruster.until > game.world.time);
+    const airLevel = coreB && !coreB.dead && game._rocketLaunched ? Math.min(1, Math.abs(coreB.vy) / 12) : 0;
+    audio.setRocket(burning, burning ? 1 : airLevel);
     updateHUD(game);
     renderFrame(view, game, dt);
     if (game.score > game.best) { game.best = game.score; saveBest(game.best); }
@@ -372,6 +382,9 @@ export function createApp(opts = {}) {
   else {
     if (status) status.textContent = 'Tumbleforge. Build with the toolbar, break it with the wrecking ball.';
     window.addEventListener('resize', () => view.fitCamera());
+    // First touch anywhere (menu card, button, canvas) unlocks audio and
+    // starts the background music — browsers gate sound behind gestures.
+    window.addEventListener('pointerdown', () => audio.unlock());
     // The forge menu fronts the game: the sim waits paused behind the title
     // plate until the player picks a mode (the header Menu button reopens it).
     const menu = buildMenu(game, {
