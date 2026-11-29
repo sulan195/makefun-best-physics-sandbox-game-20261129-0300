@@ -326,6 +326,15 @@ function label(view, wx, wy, text, { size = 15, color = '#ffc65c', align = 'cent
   ctx.font = `800 ${size * (canvas.width / (view.canvas.clientWidth || 1280))}px "Segoe UI", system-ui, sans-serif`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
+  // A soft dark pill behind the text: zone labels must stay readable
+  // where they cross bright set dressing (the foundry pour stream sits
+  // right behind HEIGHT 12 — both panels flagged the collision).
+  const tw = ctx.measureText(text).width;
+  const px = align === 'left' ? s.x - 7 : s.x - tw / 2 - 7;
+  ctx.fillStyle = 'rgba(8,10,16,0.42)';
+  ctx.beginPath();
+  ctx.roundRect(px, s.y - size * 0.78, tw + 14, size * 1.56, size * 0.5);
+  ctx.fill();
   ctx.lineWidth = 4;
   ctx.strokeStyle = 'rgba(10,6,2,0.85)';
   ctx.strokeText(text, s.x, s.y);
@@ -379,11 +388,18 @@ function sceneCoast(ctx, view) {
     const sy = 15 + hash(i * 7 + 1) * 16;
     circle(ctx, sx, sy, 0.09 + hash(i) * 0.1, `rgba(255,255,255,${0.25 + hash(i * 13) * 0.5})`);
   }
-  glow(ctx, -31, 18, 7, 'rgba(190,230,255,1)', 0.5);
-  circle(ctx, -31, 18, 2.4, '#e8f6ff');
-  circle(ctx, -31.8, 18.7, 0.5, 'rgba(160,200,225,0.6)');
+  // The moon sits fully INSIDE the frame — at x=-31 the rocket camera
+  // clipped it at the left edge (Neon panel), so it moved inboard.
+  glow(ctx, -26.5, 17.5, 7, 'rgba(190,230,255,1)', 0.5);
+  circle(ctx, -26.5, 17.5, 2.4, '#e8f6ff');
+  // Crater shading so the moon is a body, not a flat white sticker
+  // (both panels). Soft, low contrast, clipped by the disc itself.
+  circle(ctx, -27.3, 18.2, 0.5, 'rgba(160,200,225,0.6)');
+  circle(ctx, -25.7, 16.7, 0.38, 'rgba(160,200,225,0.45)');
+  circle(ctx, -26.7, 16.1, 0.28, 'rgba(160,200,225,0.4)');
+  circle(ctx, -25.9, 18.4, 0.55, 'rgba(255,255,255,0.35)');
   // Moonlight path down the water + faint drifting cloud bands.
-  glow(ctx, -27, 6, 11, 'rgba(190,230,255,0.55)', 0.13);
+  glow(ctx, -23, 6, 11, 'rgba(190,230,255,0.55)', 0.13);
   for (let i = 0; i < 3; i++) {
     ctx.beginPath();
     ctx.ellipse(-22 + i * 20 + Math.sin(view.pulse * 0.16 + i * 2.1) * 1.4, 21 - i * 3, 8.5, 1.1, 0, 0, Math.PI * 2);
@@ -667,6 +683,19 @@ function sceneFoundry(ctx, view) {
     ctx.fillStyle = 'rgba(255,150,60,0.10)';
     ctx.fill();
   }
+  // Foundation depth BELOW the slab band: the ground fill runs to the
+  // frame bottom, and a flat black undercroft read as a dead hole in
+  // both panel reviews. Big soft foundation facets, sparse grime and
+  // two ember-lit seams give the foundry a footing.
+  for (const [fx, fw, fa] of [[-38, 17, 0.20], [-19, 15, 0.10], [-2, 16, 0.17], [16, 22, 0.11]]) {
+    poly(ctx, [[fx, -2.8], [fx + fw, -2.8], [fx + fw - 3, -12], [fx + 2.5, -12]], `rgba(0,0,0,${fa})`);
+  }
+  for (const [fx, fw] of [[-30, 14], [2, 18]]) {
+    poly(ctx, [[fx, -2.8], [fx + fw, -2.8], [fx + fw - 2, -12], [fx + 1.5, -12]], 'rgba(88,52,66,0.07)');
+  }
+  speckleRect(ctx, -38, -12, 76, 9, 90, 761, 'rgba(0,0,0,0.35)', 'rgba(200,160,190,0.05)', 0.13);
+  line(ctx, [[-24, -5.2], [-13, -6.1], [-6, -5.6]], 'rgba(255,120,50,0.20)', 0.14);
+  line(ctx, [[9, -7.8], [19, -8.6], [27, -8.0]], 'rgba(255,120,50,0.15)', 0.14);
   // Drifting embers across the middle band — small, seeded, slow.
   for (let i = 0; i < 42; i++) {
     const ex = -34 + hash(i * 7 + 3) * 68;
@@ -698,9 +727,10 @@ function sceneHighway(ctx, view) {
   // (No ruled lines anywhere in this scene — sky banding removed 03:04,
   // the sun's lines removed 03:15, both on the user's verdict: lines
   // read as ruled paper. Texture now comes from gradient + speckle.)
-  // The sun: one plain flat copper disc, soft halo, NO lines.
-  ctx.beginPath(); ctx.arc(19, 15.5, 6.4, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(232,134,90,0.25)'; ctx.lineWidth = 0.35; ctx.stroke();
+  // The sun: one plain flat copper disc, soft halo, NO lines — and no
+  // stroked ring around it either: both panels read the old ring as a
+  // target icon. The halo is a radial gradient now, edgeless.
+  glow(ctx, 19, 15.5, 11, 'rgba(232,134,90,1)', 0.32);
   circle(ctx, 19, 15.5, 5.4, '#e8865a');
   // Mesas, far to near. Panel pass 2 (Neon + AI Studio + DeepSeek):
   // jagged silhouettes (no ruler trapezoids), macro facets answering
@@ -900,10 +930,18 @@ function sceneJunk(ctx, view) {
   skyGrad(ctx, '#02060f', '#081426', '#0e2438', 42, -3);
   glow(ctx, -26, 14, 18, 'rgba(120,180,255,0.5)', 0.22);
   circle(ctx, -26, 15.5, 1.9, '#dfeeff');
+  circle(ctx, -26.6, 16.1, 0.42, 'rgba(150,180,205,0.55)');
+  circle(ctx, -25.3, 14.6, 0.3, 'rgba(150,180,205,0.45)');
   ctx.fillStyle = '#0a0d16';
   for (let x = -36; x <= 36; x += 6) ctx.fillRect(x, 0, 0.42, 5.6);
-  ctx.fillRect(-38, 5.2, 76, 0.4);
-  ctx.fillRect(-38, 2.6, 76, 0.32);
+  // Fence rails run in SEGMENTS between posts, with a gap and a breath
+  // of jitter at every post — two unbroken 76-unit bars were the last
+  // full-width ruled lines in the game (Neon panel).
+  for (let x = -36; x < 36; x += 6) {
+    const jy = (hash(x * 3 + 1) - 0.5) * 0.12;
+    ctx.fillRect(x + 0.55, 5.2 + jy, 4.9, 0.4);
+    ctx.fillRect(x + 0.55, 2.6 - jy, 4.9, 0.32);
+  }
   for (const fx of [-20, 12]) {
     ctx.fillStyle = '#05070d';
     ctx.fillRect(fx - 0.22, 0, 0.44, 11.5);
@@ -914,6 +952,15 @@ function sceneJunk(ctx, view) {
     poly(ctx, [[fx - 0.9, 11.3], [fx + 0.9, 11.3], [fx + 4.6, 0], [fx - 4.6, 0]], '#ffd9a0');
     ctx.restore();
     circle(ctx, fx, 11.65, 0.5, '#ffe9bb');
+    // The cone must LAND: a warm pool on the concrete where it hits,
+    // or the light reads as a paper triangle (both panels).
+    ctx.save();
+    ctx.globalAlpha = 0.13;
+    ctx.beginPath();
+    ctx.ellipse(fx, 0.1, 4.8, 0.6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffd9a0';
+    ctx.fill();
+    ctx.restore();
     for (let i = 0; i < 12; i++) {
       const dx = fx + (hash(i * 7 + fx) - 0.5) * 6.5;
       const dy = 1 + hash(i * 11 + fx) * 9.5 + Math.sin(view.pulse * 0.7 + i * 2.3 + fx) * 0.3;
@@ -950,6 +997,16 @@ function sceneJunk(ctx, view) {
   }
   crack(ctx, -6, 0.02, 1.8, 833, 'rgba(0,0,0,0.5)', 0.12);
   crack(ctx, 15, 0.02, 1.4, 849, 'rgba(0,0,0,0.5)', 0.12, -1);
+  // Soil depth below the asphalt band — the ground fill runs to the
+  // frame bottom and read as a flat black slab (both panels). Broken
+  // earth facets and sparse gravel carry it down.
+  for (const [fx, fw, fa] of [[-38, 16, 0.22], [-20, 14, 0.10], [-4, 17, 0.18], [15, 23, 0.12]]) {
+    poly(ctx, [[fx, -2.9], [fx + fw, -2.9], [fx + fw - 2.5, -12], [fx + 2, -12]], `rgba(0,0,0,${fa})`);
+  }
+  for (const [fx, fw] of [[-28, 15], [6, 16]]) {
+    poly(ctx, [[fx, -2.9], [fx + fw, -2.9], [fx + fw - 2, -12], [fx + 1.5, -12]], 'rgba(120,150,190,0.05)');
+  }
+  speckleRect(ctx, -38, -12, 76, 9, 80, 863, 'rgba(0,0,0,0.4)', 'rgba(170,195,225,0.06)', 0.13);
   ctx.fillStyle = 'rgba(150,170,200,0.20)';
   for (let i = 0; i < 14; i++) {
     ctx.fillRect(-36 + hash(i * 3 + 21) * 72, -2.6 + hash(i * 7 + 9) * 2.2, 0.3 + hash(i) * 0.5, 0.16);

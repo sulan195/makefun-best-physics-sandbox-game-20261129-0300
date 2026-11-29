@@ -218,8 +218,9 @@ export function createApp(opts = {}) {
       if (id === 'free') spawnPreset(game, 'starterTower');
       refreshChallengePanel(game);
       frameChallenge(id);
-      const c = CHALLENGES.find((x) => x.id === id);
-      showToast(game, c ? c.howto : 'Build, then press GO.');
+      // No howto toast on mode enter: the same text already sits in the
+      // mission card, and both laptop panels flagged the floating
+      // duplicate as covering the sky for nothing.
     },
     onAction: (a) => doAction(a),
     onMute: () => doAction('mute'),
@@ -420,8 +421,7 @@ export function createApp(opts = {}) {
         if (id === 'free') spawnPreset(game, 'starterTower');
         refreshChallengePanel(game);
         frameChallenge(id);
-        const c = CHALLENGES.find((x) => x.id === id);
-        showToast(game, c ? c.howto : 'Build, then press GO.');
+        // No howto toast here either — see onChallenge above.
       },
     });
     menu.open();
