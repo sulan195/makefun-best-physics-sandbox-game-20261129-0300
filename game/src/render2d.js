@@ -610,7 +610,7 @@ function sceneFoundry(ctx, view) {
   // curve with u = age^2 and stretch as they speed up (GPT-OSS 120B).
   // Every phase is frac(pulse * rate + seed): seamless, no wraparound pop.
   const poolPt = [-3.6, 5.15];
-  const sCtrl = [lip[0] + 0.61, (lip[1] + poolPt[1]) / 2];
+  const sCtrl = [lip[0] + 0.15, (lip[1] + poolPt[1]) / 2];
   const sPt = (u) => {
     const v = 1 - u;
     return [v * v * lip[0] + 2 * v * u * sCtrl[0] + u * u * poolPt[0],
@@ -632,7 +632,7 @@ function sceneFoundry(ctx, view) {
     if (u > 0.94) continue;
     ctx.save();
     ctx.globalAlpha = 0.85 * Math.max(0, 1 - u * 0.85);
-    line(ctx, [sPt(u), sPt(Math.min(1, u + 0.03)), sPt(Math.min(1, u + 0.06))], '#ffe9bb', 0.13);
+    line(ctx, [sPt(u), sPt(Math.min(1, u + 0.05)), sPt(Math.min(1, u + 0.10))], '#ffe9bb', 0.13);
     ctx.restore();
   }
   // Falling droplets: gravity-paced (age^2), elongating with speed, glued
@@ -683,7 +683,9 @@ function sceneFoundry(ctx, view) {
     ctx.restore();
   }
   // Splash sparks: seeded ballistic loops off the strike point (this loop
-  // replaces the old static bobbing specks above the pool).
+  // replaces the old static bobbing specks above the pool). Each spark is
+  // drawn TAILED — a short streak against its velocity — so it reads as
+  // ejecta, not as another round background ember (AI Studio panel).
   for (let i = 0; i < 10; i++) {
     const L = (view.pulse * 1.35 + hash(i * 31 + 7)) % 1;
     const t = L * 0.55;
@@ -692,7 +694,20 @@ function sceneFoundry(ctx, view) {
     if (sy < 5.1) continue;
     ctx.save();
     ctx.globalAlpha = 1 - L;
-    circle(ctx, sx, sy, 0.085, i % 3 ? '#ffc65c' : '#ffe9bb');
+    line(ctx, [[sx - vx * 0.05, sy - (vy - 13 * t) * 0.05], [sx, sy]], i % 3 ? '#ffc65c' : '#ffe9bb', 0.09);
+    ctx.restore();
+  }
+  // Thin steam wisps rising off the pool: the upward drift contrasts the
+  // downward pour and sells the heat (AI Studio panel).
+  for (let i = 0; i < 4; i++) {
+    const f = (view.pulse * 0.22 + hash(i * 43 + 3)) % 1;
+    const wx = -3.6 + Math.sin(f * 5 + i * 2.2) * 0.5 + (hash(i * 47) - 0.5) * 1.2;
+    ctx.save();
+    ctx.globalAlpha = 0.10 * Math.sin(f * Math.PI);
+    ctx.beginPath();
+    ctx.ellipse(wx, 5.6 + f * 3.4, 0.55 + f * 1.1, 0.3 + f * 0.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#cbb8d8';
+    ctx.fill();
     ctx.restore();
   }
   // Cast ingots stacked beside the stand.
