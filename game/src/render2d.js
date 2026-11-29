@@ -801,6 +801,15 @@ function sceneHighway(ctx, view) {
   fog.addColorStop(1, 'rgba(216,198,164,0)');
   ctx.fillStyle = fog;
   ctx.fillRect(-20 + Math.sin(view.pulse * 0.3) * 0.8, -6.4, 40, 3.2);
+  // Copper sun-shafts slanting into the gorge from the sun side — soft
+  // trapezoids, gradient-faded, so the gorge has light in it, not just
+  // shadow (Carbon, total-polish pass).
+  for (const [sx0, sx1, sa] of [[9.5, 13.5, 0.10], [15.5, 18.0, 0.07]]) {
+    const sg = ctx.createLinearGradient(sx0, 3.3, sx0 - 6, -9);
+    sg.addColorStop(0, `rgba(255,190,110,${sa})`);
+    sg.addColorStop(1, 'rgba(255,190,110,0)');
+    poly(ctx, [[sx0, 3.3], [sx1, 3.3], [sx1 - 6.5, -9], [sx0 - 6.5, -9]], sg);
+  }
   // A river thread on the gorge floor catching the sun — broken warm
   // glints on dark water, so the bottom of the gorge is a place, not a
   // void (total-polish pass).
