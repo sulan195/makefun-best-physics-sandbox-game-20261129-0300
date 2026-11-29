@@ -33,9 +33,10 @@
   #hud-top { display: flex; align-items: center; gap: 16px; padding: 7px 14px;
     border-bottom: 1px solid var(--line2); background: rgba(255,255,255,.015); }
   .brand { display: flex; align-items: center; gap: 9px; min-width: 218px; }
-  .brand-mark { width: 27px; height: 27px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(180deg, #f7b955, #d97f16); color: #2a1a04; font-size: 14px;
-    box-shadow: 0 2px 8px rgba(237,163,60,.35), inset 0 1px 0 rgba(255,255,255,.5); }
+  .brand-mark { width: 29px; height: 29px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+    background: #1d2f38; border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+  .brand-mark svg { width: 21px; height: 21px; display: block; }
+  .brand-text b span { color: var(--amber); }
   .brand-text { display: flex; flex-direction: column; line-height: 1.05; }
   .brand-text b { font-size: 16.5px; font-weight: 900; letter-spacing: .12em; color: #f5eedd; }
   .brand-text span { font-size: 8.5px; font-weight: 800; letter-spacing: .3em; color: var(--dim); text-transform: uppercase; }
@@ -192,8 +193,9 @@
 
   /* ---- Menu ------------------------------------------------------------------ */
   #menu { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(1100px 550px at 50% 112%, rgba(237,163,60,.16), rgba(0,0,0,0) 60%),
-      linear-gradient(180deg, rgba(8,13,17,.88), rgba(5,8,11,.95)); }
+    background: radial-gradient(1100px 550px at 50% 112%, rgba(237,163,60,.13), rgba(0,0,0,0) 60%),
+      linear-gradient(180deg, rgba(7,11,15,.93), rgba(4,7,10,.97));
+    backdrop-filter: blur(5px) brightness(.75); -webkit-backdrop-filter: blur(5px) brightness(.75); }
   #menu.hidden { display: none; }
   .ember { position: absolute; bottom: -12px; border-radius: 50%; pointer-events: none;
     background: radial-gradient(circle, #ffd166 0%, #e85d04 55%, rgba(232,93,4,0) 72%);
@@ -202,12 +204,18 @@
     8% { opacity: .9; } 100% { transform: translateY(-104vh) translateX(4vw); opacity: 0; } }
   .menu-plate { position: relative; width: min(940px, 94vw); max-height: 94vh; overflow: auto; text-align: center;
     background: linear-gradient(180deg, #1a2831, #121e25); border: 1px solid var(--line); border-radius: 14px;
-    padding: 28px 34px 20px; box-shadow: 0 24px 70px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.06); scrollbar-width: none; }
+    padding: 30px 36px 22px; box-shadow: 0 24px 70px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.06); scrollbar-width: none; }
   .menu-plate::-webkit-scrollbar { width: 0; }
-  .menu-title { margin: 2px 0 0; font-size: clamp(40px, 7.5vw, 66px); font-weight: 900; letter-spacing: .07em; line-height: 1.02;
-    background: linear-gradient(180deg, #fff6cf 0%, #ffd166 34%, #f5a623 58%, #e85d04 88%, #b34700 100%);
-    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
-    filter: drop-shadow(0 2px 0 rgba(87,31,0,.95)) drop-shadow(0 0 26px rgba(245,166,35,.35)); }
+  .menu-plate::before { content: ""; position: absolute; top: 0; left: 8%; right: 8%; height: 3px; border-radius: 0 0 3px 3px;
+    background: linear-gradient(90deg, transparent, #f5a623 30%, #ffd166 50%, #f5a623 70%, transparent); }
+  .menu-mark { display: flex; justify-content: center; margin-bottom: 8px; }
+  .menu-mark svg { width: 62px; height: 62px; display: block; filter: drop-shadow(0 6px 16px rgba(0,0,0,.55)); }
+  .menu-title { margin: 0; font-size: clamp(42px, 7.5vw, 68px); font-weight: 900; letter-spacing: .05em; line-height: 1.02;
+    filter: drop-shadow(0 3px 0 rgba(10,6,2,.9)) drop-shadow(0 0 26px rgba(245,166,35,.28)); }
+  .menu-title .wt-a { color: #f7efdb; }
+  .menu-title .wt-b, .menu-title .wt-e { background: linear-gradient(180deg, #ffd166 10%, #f5a623 55%, #e85d04 95%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+  .menu-title .wt-e { display: inline-block; transform: rotate(7deg) translateY(3px); }
   .menu-tag { display: flex; align-items: center; gap: 12px; justify-content: center; margin: 9px 0 4px;
     color: var(--amber2); font-size: 11.5px; font-weight: 800; letter-spacing: .42em; text-transform: uppercase; }
   .menu-tag::before, .menu-tag::after { content: ""; height: 1px; width: 74px; background: linear-gradient(90deg, transparent, #7a6435); }
@@ -221,7 +229,11 @@
     transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
   .mode-card:hover { transform: translateY(-2px); border-color: var(--amber);
     box-shadow: 0 8px 22px rgba(0,0,0,.5), 0 0 18px rgba(237,163,60,.12); }
-  .menu-cards .mode-card:last-child { grid-column: 1 / -1; }
+  .menu-cards .mode-card:last-child { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; padding: 10px 14px; }
+  .menu-cards .mode-card:last-child .mc-tag { display: none; }
+  .menu-cards .mode-card:last-child .mc-name { margin: 0; white-space: nowrap; font-size: 15px; }
+  .menu-cards .mode-card:last-child .mc-goal { flex: 1; min-height: 0; }
+  .menu-cards .mode-card:last-child .mc-foot { margin: 0; padding: 0; border-top: none; gap: 14px; }
   .mode-card .mc-tag { font-size: 9px; font-weight: 800; letter-spacing: .2em; color: var(--amber); text-transform: uppercase; }
   .mode-card .mc-name { display: block; font-size: 16.5px; font-weight: 900; margin: 3px 0 3px; color: #f5eedd; }
   .mode-card .mc-goal { display: block; font-size: 11.5px; line-height: 1.5; color: var(--dim); min-height: 34px; }
@@ -249,8 +261,8 @@
 <div id="frame">
   <header id="hud-top">
     <div class="brand">
-      <span class="brand-mark">◆</span>
-      <span class="brand-text"><b>TUMBLEFORGE</b><span>Build · Break · Score</span></span>
+      <span class="brand-mark"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="3" y="27" width="30" height="3.4" rx="1.2" fill="#8fa6ad"/><circle cx="7" cy="28.7" r="0.9" fill="#131e25"/><circle cx="29" cy="28.7" r="0.9" fill="#131e25"/><rect x="6" y="19" width="8" height="8" rx="1" fill="#f0e3c2"/><g transform="rotate(28 23 14)"><rect x="19" y="10" width="8.6" height="8.6" rx="1" fill="#eda33c"/></g><path d="M30 5l.9 2.1L33 8l-2.1.9L30 11l-.9-2.1L27 8l2.1-.9z" fill="#ffc65c"/></svg></span>
+      <span class="brand-text"><b>TUMBLE<span>FORGE</span></b><span>Build · Break · Score</span></span>
     </div>
     <nav id="challenges"><div id="chal-list"></div></nav>
     <div class="head-btns">
@@ -339,7 +351,8 @@
 
 <div id="menu">
   <div class="menu-plate">
-    <h1 class="menu-title">TUMBLEFORGE</h1>
+    <div class="menu-mark"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="3" y="27" width="30" height="3.4" rx="1.2" fill="#8fa6ad"/><circle cx="7" cy="28.7" r="0.9" fill="#131e25"/><circle cx="29" cy="28.7" r="0.9" fill="#131e25"/><rect x="6" y="19" width="8" height="8" rx="1" fill="#f0e3c2"/><g transform="rotate(28 23 14)"><rect x="19" y="10" width="8.6" height="8.6" rx="1" fill="#eda33c"/></g><path d="M30 5l.9 2.1L33 8l-2.1.9L30 11l-.9-2.1L27 8l2.1-.9z" fill="#ffc65c"/></svg></div>
+    <h1 class="menu-title"><span class="wt-a">TUMBLE</span><span class="wt-b">FORG</span><span class="wt-e">E</span></h1>
     <div class="menu-tag">Build · Break · Score</div>
     <p class="menu-sub">A physics sandbox in <b>three trials and an open yard</b> — span a gorge at night,
       lift a rocket into a wave taller than the sky, raise a tower in a working foundry and survive the ball.

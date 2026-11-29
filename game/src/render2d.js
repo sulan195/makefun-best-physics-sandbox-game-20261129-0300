@@ -717,26 +717,70 @@ function drawBody(view, body) {
   if (body.group === 'rocket') {
     const rk = rocketKind(view, body);
     if (rk.kind === 'core') {
-      poly(ctx, rectAt(body, 0, -body.h / 2 - 0.32, 1.04, 0.65), '#3a3f47', '#23262c'); // nozzle
-      poly(ctx, boxCorners(body), bp ? st.fill : '#e9edf4', bp ? st.edge : '#93a3b8');
-      poly(ctx, rectAt(body, 0, -1.15, body.w, 0.55), bp ? st.fill : '#e8722a', bp ? st.edge : '#a34d16');
-      const p = localPt(body, 0, 0.72);
-      circle(ctx, p[0], p[1], 0.27, bp ? st.fill : '#62f2ff', bp ? st.edge : '#e8f6ff', 0.06);
+      // Engine nozzle: a flared trapezoid with a dark throat.
+      poly(ctx, [localPt(body, -0.36, -body.h / 2), localPt(body, 0.36, -body.h / 2),
+        localPt(body, 0.54, -body.h / 2 - 0.36), localPt(body, -0.54, -body.h / 2 - 0.36)],
+        bp ? st.fill : '#434a55', bp ? st.edge : '#23262c');
+      poly(ctx, rectAt(body, 0, -body.h / 2 - 0.3, 0.62, 0.14), bp ? st.fill : '#17181c');
+      // Hull: shaded metal, panel seams, rivets, a collar under the nose.
+      const ys2 = boxCorners(body).map((c) => c[1]);
+      poly(ctx, boxCorners(body), bp ? st.fill : bodyGrad(ctx, Math.max(...ys2), Math.min(...ys2), '#e9edf4'), bp ? st.edge : '#93a3b8');
+      if (!bp) {
+        for (const fy of [-0.06, 0.42]) line(ctx, [localPt(body, -body.w / 2, body.h * fy), localPt(body, body.w / 2, body.h * fy)], 'rgba(90,110,135,0.5)', 0.045);
+        poly(ctx, rectAt(body, 0, body.h / 2 - 0.1, body.w * 1.02, 0.2), '#b9c6d6', '#8fa0b4');
+        poly(ctx, rectAt(body, 0, -body.h * 0.3, body.w, body.h * 0.17), '#e8722a', '#a34d16');
+        for (const fx of [-0.42, 0.42]) { const rp = localPt(body, fx * body.w, -body.h * 0.44); circle(ctx, rp[0], rp[1], 0.045, '#7c8a9c'); }
+        // Porthole: metal ring, glass, glint.
+        const p = localPt(body, 0, body.h * 0.18);
+        circle(ctx, p[0], p[1], 0.31, '#aebdd0', '#71808f');
+        circle(ctx, p[0], p[1], 0.235, '#6fd8f2', '#dff8ff', 0.035);
+        const g = localPt(body, -0.08, body.h * 0.18 + 0.09);
+        circle(ctx, g[0], g[1], 0.07, 'rgba(255,255,255,0.85)');
+      }
     } else if (rk.kind === 'nose') {
+      // A curved cone inside the diamond's triangle: two quadratic sweeps
+      // from the base corners to the tip, a lit facet and a base seam.
       const s = body.w;
-      poly(ctx, [localPt(body, 0.6 * s, 0.6 * s), localPt(body, -0.707 * s, 0.071 * s), localPt(body, 0.071 * s, -0.707 * s)],
-        bp ? st.fill : '#d84f26', bp ? st.edge : '#8f2f12');
+      const tip = localPt(body, 0.6 * s, 0.6 * s);
+      const b1 = localPt(body, -0.707 * s, 0.071 * s);
+      const b2 = localPt(body, 0.071 * s, -0.707 * s);
+      const mid = [(b1[0] + b2[0]) / 2, (b1[1] + b2[1]) / 2];
+      const c1 = [(b1[0] + tip[0]) / 2 + (tip[0] - mid[0]) * 0.1, (b1[1] + tip[1]) / 2 + (tip[1] - mid[1]) * 0.1];
+      const c2 = [(b2[0] + tip[0]) / 2 + (tip[0] - mid[0]) * 0.1, (b2[1] + tip[1]) / 2 + (tip[1] - mid[1]) * 0.1];
+      ctx.beginPath();
+      ctx.moveTo(b1[0], b1[1]);
+      ctx.quadraticCurveTo(c1[0], c1[1], tip[0], tip[1]);
+      ctx.quadraticCurveTo(c2[0], c2[1], b2[0], b2[1]);
+      ctx.closePath();
+      ctx.fillStyle = bp ? st.fill : '#d84f26';
+      ctx.fill();
+      ctx.strokeStyle = bp ? st.edge : '#8f2f12';
+      ctx.lineWidth = 0.05;
+      ctx.stroke();
+      if (!bp) {
+        poly(ctx, [tip, [(tip[0] + b1[0]) / 2 + (mid[0] - tip[0]) * 0.35, (tip[1] + b1[1]) / 2 + (mid[1] - tip[1]) * 0.35], mid], 'rgba(255,255,255,0.16)');
+        const s1 = [b1[0] + (tip[0] - b1[0]) * 0.16, b1[1] + (tip[1] - b1[1]) * 0.16];
+        const s2 = [b2[0] + (tip[0] - b2[0]) * 0.16, b2[1] + (tip[1] - b2[1]) * 0.16];
+        line(ctx, [s1, s2], 'rgba(90,30,8,0.55)', 0.05);
+      }
     } else if (rk.kind === 'tank') {
+      // Capsule booster: shaded body, highlight stripe, two clamp bands.
       const r = body.w / 2;
-      poly(ctx, boxCorners(body), bp ? st.fill : '#e8722a', bp ? st.edge : '#a34d16');
+      const ys3 = boxCorners(body).map((c) => c[1]);
+      poly(ctx, boxCorners(body), bp ? st.fill : bodyGrad(ctx, Math.max(...ys3), Math.min(...ys3), '#e8722a'), bp ? st.edge : '#a34d16');
       const t = localPt(body, 0, body.h / 2);
       const b = localPt(body, 0, -body.h / 2);
-      circle(ctx, t[0], t[1], r, bp ? st.fill : '#e8722a', bp ? st.edge : '#a34d16');
-      circle(ctx, b[0], b[1], r, bp ? st.fill : '#e8722a', bp ? st.edge : '#a34d16');
-    } else { // fin
+      circle(ctx, t[0], t[1], r, bp ? st.fill : '#f08a3e', bp ? st.edge : '#a34d16');
+      circle(ctx, b[0], b[1], r, bp ? st.fill : '#c75e1d', bp ? st.edge : '#a34d16');
+      if (!bp) {
+        line(ctx, [localPt(body, -r * 0.45, -body.h * 0.3), localPt(body, -r * 0.45, body.h * 0.3)], 'rgba(255,255,255,0.38)', 0.09);
+        for (const fy of [-0.31, 0.31]) line(ctx, [localPt(body, -r, body.h * fy), localPt(body, r, body.h * fy)], 'rgba(110,45,8,0.55)', 0.06);
+      }
+    } else { // fin — swept, not a right triangle
       const s = rk.side, hw = body.w / 2, hh = body.h / 2;
-      poly(ctx, [localPt(body, -s * hw, hh), localPt(body, -s * hw, -hh), localPt(body, s * hw, -hh)],
+      poly(ctx, [localPt(body, -s * hw, hh), localPt(body, -s * hw, -hh), localPt(body, s * hw, -hh), localPt(body, s * hw * 0.15, hh * 0.1)],
         bp ? st.fill : '#d84f26', bp ? st.edge : '#8f2f12');
+      if (!bp) line(ctx, [localPt(body, -s * hw * 0.55, hh * 0.45), localPt(body, -s * hw * 0.55, -hh * 0.6)], 'rgba(255,255,255,0.22)', 0.05);
     }
     return;
   }
@@ -767,12 +811,28 @@ function drawBody(view, body) {
       return;
     }
     if (body.motor) {
-      circle(ctx, body.x, body.y, r, bp ? st.fill : '#23242a', bp ? st.edge : '#0e0e11');
-      const a = localPt(body, r * 0.86, 0), b = localPt(body, -r * 0.86, 0);
-      line(ctx, [a, b], bp ? st.edge : '#e6eef8', r * 0.2);
-      const c2 = localPt(body, 0, r * 0.86), d = localPt(body, 0, -r * 0.86);
-      line(ctx, [c2, d], bp ? st.edge : '#e6eef8', r * 0.2);
-      circle(ctx, body.x, body.y, r * 0.38, bp ? st.fill : '#e6eef8', bp ? st.edge : '#93a3b8', 0.05);
+      // A real wheel: shaded tire, tread ticks, metal hub with lug bolts —
+      // rotation reads from the lugs, not from a toy cross.
+      const tg = ctx.createRadialGradient(body.x - r * 0.25, body.y + r * 0.3, r * 0.15, body.x, body.y, r);
+      tg.addColorStop(0, '#3d4048');
+      tg.addColorStop(0.75, '#23242a');
+      tg.addColorStop(1, '#101114');
+      circle(ctx, body.x, body.y, r, bp ? st.fill : tg, bp ? st.edge : '#0a0a0d');
+      if (!bp) {
+        for (let k = 0; k < 10; k++) {
+          const a1 = (k / 10) * Math.PI * 2;
+          line(ctx, [localPt(body, Math.cos(a1) * r * 0.84, Math.sin(a1) * r * 0.84), localPt(body, Math.cos(a1) * r * 0.97, Math.sin(a1) * r * 0.97)], 'rgba(0,0,0,0.4)', 0.07);
+        }
+      }
+      circle(ctx, body.x, body.y, r * 0.44, bp ? st.fill : '#c8d2de', bp ? st.edge : '#7c8a9c', 0.045);
+      if (!bp) {
+        for (let k = 0; k < 5; k++) {
+          const a2 = (k / 5) * Math.PI * 2 + 0.3;
+          const lp = localPt(body, Math.cos(a2) * r * 0.26, Math.sin(a2) * r * 0.26);
+          circle(ctx, lp[0], lp[1], r * 0.055, '#5b6b80');
+        }
+      }
+      circle(ctx, body.x, body.y, r * 0.14, bp ? st.fill : '#8fa0b4', bp ? st.edge : '#5b6b80');
       return;
     }
     if (!bp && st.fill && st.fill.startsWith('#')) {
@@ -831,18 +891,50 @@ function drawBody(view, body) {
   }
   if (body.group === 'vehicle' || body.group === 'truck') {
     const isTruck = body.group === 'truck';
-    poly(ctx, corners, bp ? st.fill : (isTruck ? '#2e3138' : '#1f8a80'), bp ? st.edge : '#14161a');
-    if (isTruck) poly(ctx, rectAt(body, -body.w * 0.22, body.h * 0.85, body.w * 0.52, body.h * 0.8), bp ? st.fill : '#9a6a38', bp ? st.edge : '#6d4a24', 0.06);
-    poly(ctx, rectAt(body, body.w * 0.3, body.h * 0.9, body.w * 0.34, body.h * 0.95), bp ? st.fill : (isTruck ? '#f0a848' : '#2fbfae'), bp ? st.edge : '#14161a', 0.06);
-    poly(ctx, rectAt(body, body.w * 0.44, body.h * 0.95, body.w * 0.1, body.h * 0.6), bp ? st.fill : '#62f2ff', null);
-    poly(ctx, rectAt(body, body.w / 2 + 0.02, body.h * 0.1, 0.16, body.h * 0.42), bp ? st.fill : '#fff6c4', null);
+    if (!isTruck) {
+      poly(ctx, corners, bp ? st.fill : '#1f8a80', bp ? st.edge : '#14161a');
+      poly(ctx, rectAt(body, body.w * 0.3, body.h * 0.9, body.w * 0.34, body.h * 0.95), bp ? st.fill : '#2fbfae', bp ? st.edge : '#14161a', 0.06);
+      poly(ctx, rectAt(body, body.w * 0.44, body.h * 0.95, body.w * 0.1, body.h * 0.6), bp ? st.fill : '#62f2ff', null);
+      return;
+    }
+    // Flatbed truck drawn as ONE profile — chassis skirt, slatted cargo
+    // bed, and a cab with a sloped windshield — not stacked boxes.
+    const w = body.w, h = body.h;
+    poly(ctx, corners, bp ? st.fill : '#26282e', bp ? st.edge : '#101114');
+    poly(ctx, rectAt(body, 0, -h * 0.32, w * 0.98, h * 0.36), bp ? st.fill : '#17181c');
+    poly(ctx, rectAt(body, -w * 0.25, h * 0.62, w * 0.48, h * 0.18), bp ? st.fill : '#7a5230', bp ? st.edge : '#54381e');
+    poly(ctx, rectAt(body, -w * 0.25, h * 1.02, w * 0.48, h * 0.62), bp ? st.fill : '#9a6a38', bp ? st.edge : '#6d4a24');
     if (!bp) {
-      const f = localPt(body, body.w / 2 + 0.1, body.h * 0.05);
-      const t1 = localPt(body, body.w / 2 + 3.1, body.h * 0.05 + 0.9);
-      const t2 = localPt(body, body.w / 2 + 3.1, body.h * 0.05 - 0.9);
+      for (const fy of [0.88, 1.16]) line(ctx, [localPt(body, -w * 0.48, h * fy), localPt(body, -w * 0.02, h * fy)], 'rgba(70,45,18,0.65)', 0.05);
+      for (const fx of [-0.44, -0.25, -0.06]) line(ctx, [localPt(body, w * fx, h * 0.74), localPt(body, w * fx, h * 1.3)], 'rgba(70,45,18,0.5)', 0.05);
+    }
+    const cab = [
+      localPt(body, w * 0.03, h * 0.45), localPt(body, w * 0.03, h * 1.78),
+      localPt(body, w * 0.24, h * 1.78), localPt(body, w * 0.37, h * 1.06),
+      localPt(body, w * 0.5, h * 0.98), localPt(body, w * 0.5, h * 0.45),
+    ];
+    const cys = cab.map((c) => c[1]);
+    poly(ctx, cab, bp ? st.fill : bodyGrad(ctx, Math.max(...cys), Math.min(...cys), '#eda33c'), bp ? st.edge : '#8a5a14');
+    if (!bp) {
+      poly(ctx, [localPt(body, w * 0.06, h * 1.68), localPt(body, w * 0.21, h * 1.68), localPt(body, w * 0.21, h * 1.14), localPt(body, w * 0.06, h * 1.14)], '#a8ecff', '#5b7d8c');
+      poly(ctx, [localPt(body, w * 0.245, h * 1.68), localPt(body, w * 0.335, h * 1.1), localPt(body, w * 0.27, h * 1.1), localPt(body, w * 0.225, h * 1.68)], '#a8ecff', '#5b7d8c');
+      line(ctx, [localPt(body, w * 0.09, h * 1.6), localPt(body, w * 0.17, h * 1.2)], 'rgba(255,255,255,0.55)', 0.05);
+      line(ctx, [localPt(body, w * 0.045, h * 0.5), localPt(body, w * 0.045, h * 1.7)], 'rgba(90,50,10,0.5)', 0.045);
+      const hp = localPt(body, w * 0.09, h * 1.02);
+      circle(ctx, hp[0], hp[1], 0.045, '#5f4312');
+      poly(ctx, rectAt(body, w * 0.485, h * 0.68, w * 0.045, h * 0.4), '#3a3f47');
+      poly(ctx, rectAt(body, w * 0.52, h * 0.3, w * 0.05, h * 0.2), '#c8d2de');
+      poly(ctx, rectAt(body, w * 0.005, h * 1.3, w * 0.03, h * 1.15), '#6b7684', '#454e59');
+    }
+    const hl = localPt(body, w * 0.5, h * 0.82);
+    circle(ctx, hl[0], hl[1], 0.1, bp ? st.fill : '#fff3b0', bp ? st.edge : '#c9a83c');
+    if (!bp) {
+      const f = localPt(body, w * 0.52, h * 0.8);
+      const t1 = localPt(body, w * 0.52 + 3.0, h * 0.8 + 0.85);
+      const t2 = localPt(body, w * 0.52 + 3.0, h * 0.8 - 0.85);
       poly(ctx, [f, t1, t2], 'rgba(255,228,156,0.10)');
     }
-    poly(ctx, rectAt(body, -body.w / 2 - 0.02, body.h * 0.12, 0.14, body.h * 0.36), bp ? st.fill : '#ff3b1f', null);
+    poly(ctx, rectAt(body, -w * 0.51, h * 0.6, w * 0.035, h * 0.34), bp ? st.fill : '#ff3b1f', null);
     return;
   }
 
