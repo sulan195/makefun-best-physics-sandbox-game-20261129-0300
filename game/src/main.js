@@ -200,7 +200,12 @@ export function createApp(opts = {}) {
   }
 
   buildUI(game, {
-    onSelectPart: (id) => { game.selectedPart = id; },
+    onSelectPart: (id) => {
+      game.selectedPart = id;
+      if (id === 'rope' || id === 'spring') {
+        showToast(game, `${id === 'rope' ? 'Rope' : 'Spring'}: press on one part, drag to another part, release — it ties them together.`);
+      }
+    },
     onSelectMaterial: (m) => { game.selectedMaterial = m; },
     onSelectGravity: (g) => { setGravityPreset(game, g); showToast(game, `Gravity: ${g}`); },
     onWind: (v) => { game.world.wind = v; game.wind = v; },
@@ -236,19 +241,39 @@ export function createApp(opts = {}) {
       }
     },
     onJoint: (kind, from, to) => {
-      const a = bodyAt(game.world, from.x, from.y);
-      const b = bodyAt(game.world, to.x, to.y);
-      if (a && b && a !== b) {
-        const def = PARTS.find((p) => p.id === kind);
-        const cost = def ? (def.cost ?? 0) : 0;
-        if (Number.isFinite(game.budget) && (game.spent ?? 0) + cost > game.budget) {
-          showToast(game, `Out of budget — ${kind} costs $${cost}.`);
-          return;
+      const label = kind === 'rope' ? 'Rope' : 'Spring';
+      // Forgiving endpoints: exact hit first, else the nearest body whose
+      // shape comes within ~1.3 units of the point. Rope/spring used to
+      // demand pixel-perfect drags between two bodies and failed
+      // SILENTLY on every miss — they read as broken tools.
+      const near = (p) => {
+        const exact = bodyAt(game.world, p.x, p.y);
+        if (exact) return exact;
+        let best = null;
+        let bestD = 1.3;
+        for (const b of game.world.bodies) {
+          if (b.dead) continue;
+          const r = b.shape === 'circle' ? b.r : 0.4 * Math.hypot(b.w || 1, b.h || 1);
+          const d = Math.hypot(p.x - b.x, p.y - b.y) - r;
+          if (d < bestD) { bestD = d; best = b; }
         }
-        addJoint(game.world, { kind, a: a.id, b: b.id });
-        game.spent = (game.spent ?? 0) + cost;
-        audio.play('click');
+        return best;
+      };
+      const a = near(from);
+      const b = near(to);
+      if (!a) { showToast(game, `${label} ties two parts — start the drag ON a part.`); return; }
+      if (!b) { showToast(game, `${label}: release ON another part to tie them together.`); return; }
+      if (a === b) { showToast(game, `${label}: drag from one part to a DIFFERENT part.`); return; }
+      const def = PARTS.find((p) => p.id === kind);
+      const cost = def ? (def.cost ?? 0) : 0;
+      if (Number.isFinite(game.budget) && (game.spent ?? 0) + cost > game.budget) {
+        showToast(game, `Out of budget — ${kind} costs $${cost}.`);
+        return;
       }
+      addJoint(game.world, { kind, a: a.id, b: b.id });
+      game.spent = (game.spent ?? 0) + cost;
+      audio.play('click');
+      showToast(game, `${label} tied — $${cost}.`);
     },
     onDrive: (dir) => {
       game.world.motorOn = dir !== 0;
