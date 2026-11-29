@@ -336,7 +336,7 @@ export function spawnPreset(game, name) {
     const finR = addBody(w, { shape: 'box', x: 1.0, y: 5.2, w: 0.5, h: 1.5, angle: -0.3, material: 'wood', group: 'rocket' });
     const tankL = addBody(w, { shape: 'box', x: -1.05, y: 6.4, w: 0.7, h: 2.4, material: 'steel', group: 'rocket' });
     const tankR = addBody(w, { shape: 'box', x: 1.05, y: 6.4, w: 0.7, h: 2.4, material: 'steel', group: 'rocket' });
-    pinPair(w, core, nose, [0, 8.3], [0.35, 8.0]);
+    pinPair(w, core, nose, [-0.55, 8.1], [0.55, 8.1], [0, 8.55]);
     pinPair(w, core, finL, [-0.8, 5.6], [-1.15, 4.9]);
     pinPair(w, core, finR, [0.8, 5.6], [1.15, 4.9]);
     pinPair(w, core, tankL, [-0.85, 6.9], [-0.85, 5.9]);
