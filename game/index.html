@@ -194,6 +194,7 @@
   .bench-actions button.active { background: #2e4a55; border-color: var(--teal); color: #dff6ff; }
   .bench-actions button.danger { border-color: #6e2a2a; }
   #btn-mute { min-width: 58px; font-size: 11px; font-weight: 700; flex-direction: row; gap: 4px; }
+  #btn-undo:disabled { opacity: .45; cursor: default; }
   #hint { text-align: center; font-size: 10px; font-weight: 600; letter-spacing: .05em;
     color: var(--dim2); padding: 0 12px 7px; }
 
@@ -281,6 +282,7 @@
     <nav id="challenges"><div id="chal-list"></div></nav>
     <div class="head-btns">
       <span id="slowmo-badge">SLOW-MO ×0.25</span>
+      <button id="btn-undo" title="Undo last build edit (Ctrl+Z)">↩ Undo</button>
       <button id="btn-reset" title="Rewind the scene">↺ Rewind</button>
       <button id="btn-pause" title="Pause (P)">⏸ Pause</button>
       <button id="btn-menu" title="Open the menu">☰ Menu</button>

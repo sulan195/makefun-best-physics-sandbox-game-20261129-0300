@@ -61,6 +61,45 @@ export function createApp(opts = {}) {
     return { x: (s.x / canvas.width) * rect.width, y: (s.y / canvas.height) * rect.height };
   }
 
+  // Undo (build edits only): a full snapshot of the world's bodies/joints,
+  // the id counters and the build spend, captured BEFORE a place/delete/joint
+  // and committed only when the edit actually lands. Undo restores the whole
+  // snapshot, so auto-welds, refunds and joint ids come back exactly as they
+  // were. Physics chaos is never rewound — bombs, quakes, GO runs and the
+  // wrecking ball are not undoable, only construction is. The stack clears
+  // whenever a mode (re)loads (see spawnStarter).
+  function captureUndo() {
+    try {
+      const w = game.world;
+      return {
+        bodies: structuredClone(w.bodies),
+        joints: structuredClone(w.joints),
+        nextBodyId: w._nextBodyId,
+        nextJointId: w._nextJointId,
+        spent: game.spent ?? 0,
+        debris: w.debris ?? 0,
+      };
+    } catch { return null; }
+  }
+  function commitUndo(snap) {
+    if (!snap) return;
+    (game.undoStack ??= []).push(snap);
+    if (game.undoStack.length > 40) game.undoStack.shift();
+  }
+  function doUndo() {
+    const snap = (game.undoStack || []).pop();
+    if (!snap) { showToast(game, 'Nothing to undo.'); return; }
+    const w = game.world;
+    w.bodies = snap.bodies;
+    w.joints = snap.joints;
+    w._nextBodyId = snap.nextBodyId;
+    w._nextJointId = snap.nextJointId;
+    w.debris = snap.debris;
+    game.spent = snap.spent;
+    audio.play('pop');
+    showToast(game, 'Undone.');
+  }
+
   function placePart(part, x, y, angle) {
     const w = game.world;
     // Build economy: every part costs against the challenge budget (Free Play
@@ -71,6 +110,7 @@ export function createApp(opts = {}) {
       showToast(game, `Out of budget — ${def ? def.name : part} costs $${cost}, $${Math.max(0, game.budget - (game.spent ?? 0))} left. Delete a part to refund it.`);
       return;
     }
+    const undoSnap = captureUndo();
     const snap = (v) => Math.round(v * 2) / 2;
     const sx = Math.max(-30, Math.min(30, snap(x)));
     const sy = Math.max(1, Math.min(34, snap(y)));
@@ -116,6 +156,7 @@ export function createApp(opts = {}) {
       }
     }
     if (placed) {
+      commitUndo(undoSnap);
       game.spent = (game.spent ?? 0) + cost;
       placed.userData = { ...(placed.userData || {}), cost };
     }
@@ -157,6 +198,8 @@ export function createApp(opts = {}) {
     } else if (action === 'blueprint') {
       game.blueprintView = !game.blueprintView;
       showToast(game, game.blueprintView ? 'Blueprint view ON' : 'Blueprint view OFF');
+    } else if (action === 'undo') {
+      doUndo();
     } else if (action === 'reset') {
       loadChallenge(game, game.challenge);
       spawnStarter(game.challenge);
@@ -208,6 +251,7 @@ export function createApp(opts = {}) {
   // createGame() also loads 'free', and a preset inside every fresh game
   // world silently wrecked E1/E10/E14 in the test suite.
   function spawnStarter(id) {
+    game.undoStack = [];
     if (id === 'free' || id === 'tower') spawnPreset(game, 'starterTower');
     else if (id === 'bridge') spawnPreset(game, 'bridgeStarter');
     else if (id === 'rocket') spawnPreset(game, 'padBalloons');
@@ -244,12 +288,14 @@ export function createApp(opts = {}) {
     onDelete: (x, y) => {
       const b = bodyAt(game.world, x, y);
       if (b && !b.fixed) {
+        const undoSnap = captureUndo();
         b.dead = true;
         game.world.debris += 1;
         // Deleting a part you placed refunds its build cost.
         if (b.group === 'player' && b.userData && b.userData.cost) {
           game.spent = Math.max(0, (game.spent ?? 0) - b.userData.cost);
         }
+        commitUndo(undoSnap);
         audio.play('pop');
       }
     },
@@ -283,8 +329,10 @@ export function createApp(opts = {}) {
         showToast(game, `Out of budget — ${kind} costs $${cost}.`);
         return;
       }
+      const undoSnap = captureUndo();
       addJoint(game.world, { kind, a: a.id, b: b.id });
       game.spent = (game.spent ?? 0) + cost;
+      commitUndo(undoSnap);
       audio.play('click');
       showToast(game, `${label} tied — $${cost}.`);
     },

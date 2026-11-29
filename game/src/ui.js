@@ -99,6 +99,7 @@ export function buildUI(game, hooks, project) {
   bind('btn-slow', 'slowmo');
   bind('btn-stress', 'stress');
   bind('btn-blueprint', 'blueprint');
+  bind('btn-undo', 'undo');
   bind('btn-reset', 'reset');
   bind('btn-pause', 'pause');
   bind('btn-mute', 'mute');
@@ -302,6 +303,8 @@ export function updateHUD(game) {
   if (pauseBtn) pauseBtn.classList.toggle('active', !!game.paused);
   const goBtn = document.getElementById('btn-go');
   if (goBtn) goBtn.classList.toggle('active', !game.paused && (game.time || 0) > 0);
+  const undoBtn = document.getElementById('btn-undo');
+  if (undoBtn) undoBtn.disabled = !(game.undoStack && game.undoStack.length);
   const muteBtn = document.getElementById('btn-mute');
   if (muteBtn) muteBtn.innerHTML = game.muted
     ? '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg> Muted'

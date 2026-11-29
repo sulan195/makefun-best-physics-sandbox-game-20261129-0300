@@ -76,6 +76,7 @@ export function attachInput(canvas, game, hooks, toWorld) {
   function onKeyDown(e) {
     if (e.target && (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT')) return;
     const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (hooks.onKey) hooks.onKey('undo'); return; }
     if (k === ' ') { e.preventDefault(); if (hooks.onKey) hooks.onKey('go'); return; }
     if (k === 'a' || k === 'arrowleft') { if (hooks.onDrive) hooks.onDrive(-1); return; }
     if (k === 'd' || k === 'arrowright') { if (hooks.onDrive) hooks.onDrive(1); return; }
