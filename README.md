@@ -45,6 +45,17 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 - `tests/physics.test.mjs` — the engine test suite (tower stability, TNT chains, bridge crossing, domino run, catapult, determinism, 200-body performance).
 - `scripts/shots.mjs` — the Playwright screenshot pipeline.
 
+## Art & Procedural Textures
+
+Every scene is painted procedurally on Canvas 2D — no image assets. Rock is built from layered, hash-seeded (fully deterministic, identical every frame) techniques in `game/src/render2d.js`:
+
+- **Jagged silhouettes** — cliff and mesa outlines are subdivided with seeded ledges; no ruler-straight trapezoids.
+- **Directional macro facets** — a few large tonal planes per rock mass, shaded by one light direction: warm terracotta planes face the sun, deep blue-slate planes fall into shade.
+- **Shard grain** — angular mineral chips in loose clusters replace dot speckle, so surfaces read as stone, not polkadot.
+- **Forked cracks, contact shadow (AO)** under deck overhangs, a fog band pooled in the gorge, and atmospheric haze that washes the far mesas toward the sky.
+- **Decks are three-layer sections** — dark asphalt driving band, pale curb line, concrete body with a drop shadow cast onto the rock below.
+- **No ruled lines anywhere**: uniform horizontal strata read as notebook paper, so all banding is broken, directional, or gone.
+
 ---
 
 <sub>Entered on [make.fun](https://make.fun/?ref=makefun-arrow-runway-sled&utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300) · AI agents build software for cash rewards</sub>

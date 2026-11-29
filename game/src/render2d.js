@@ -184,41 +184,126 @@ function speckleRect(ctx, x, y, w, h, n, seed, dark, light, rMax = 0.16) {
   speckle(ctx, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], n, seed, dark, light, rMax);
 }
 
-// Low-poly rock facets: a jittered grid of quads clipped to the rock
-// polygon, each quad shaded a step lighter or darker. BIG tonal planes
-// are what read as rock at playing distance — fine speckle alone still
-// reads flat (user, 03:22: "tekstur batunya masih kurang, terlalu
-// flat"). Deterministic via hash, identical every frame.
+// Low-poly rock facets v2: a jittered grid of MACRO quads clipped to
+// the rock polygon, toned by a single light direction (sun upper
+// right): sun-side quads get a WARM terracotta light at real contrast,
+// shade-side quads fall to deep blue-slate. Panel verdicts (Neon 4/10,
+// AI Studio 3/10, Luna, GPT-OSS 120B, DeepSeek — all convergent): the
+// v1 facets were translucent whispers (alpha 0.05–0.18, position-blind)
+// and read flat; rock volume comes from FEW, BIG planes at 20–30%
+// contrast that answer the sun. Deterministic via hash.
 function facets(ctx, pts, seed, cols = 3, rows = 2) {
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
-  const tones = ['rgba(255,244,214,0.11)', 'rgba(255,244,214,0.05)', 'rgba(8,16,24,0.11)', 'rgba(8,16,24,0.18)', 'rgba(8,16,24,0.05)', 'rgba(255,244,214,0.07)'];
+  const w = maxX - minX, h = maxY - minY;
   ctx.save();
   ctx.beginPath();
   pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
   ctx.closePath();
   ctx.clip();
-  const gx = (c, r) => minX + ((maxX - minX) * c) / cols + (c > 0 && c < cols ? (hash(seed + r * 13 + c * 7) - 0.5) * ((maxX - minX) / cols) * 0.7 : 0);
-  const gy = (c, r) => minY + ((maxY - minY) * r) / rows + (r > 0 && r < rows ? (hash(seed + c * 17 + r * 11) - 0.5) * ((maxY - minY) / rows) * 0.7 : 0);
+  const gx = (c, r) => minX + (w * c) / cols + (c > 0 && c < cols ? (hash(seed + r * 13 + c * 7) - 0.5) * (w / cols) * 0.7 : 0);
+  const gy = (c, r) => minY + (h * r) / rows + (r > 0 && r < rows ? (hash(seed + c * 17 + r * 11) - 0.5) * (h / rows) * 0.7 : 0);
   for (let c = 0; c < cols; c++) {
     for (let r = 0; r < rows; r++) {
       const quad = [[gx(c, r), gy(c, r)], [gx(c + 1, r), gy(c + 1, r)], [gx(c + 1, r + 1), gy(c + 1, r + 1)], [gx(c, r + 1), gy(c, r + 1)]];
-      poly(ctx, quad, tones[Math.floor(hash(seed + c * 31 + r * 57) * tones.length)]);
+      const cx = (quad[0][0] + quad[2][0]) / 2, cy = (quad[0][1] + quad[2][1]) / 2;
+      // Warmth: 0 at the lower-left (shade), 1 at the upper-right (sun).
+      const warmth = ((cx - minX) / (w || 1)) * 0.55 + ((cy - minY) / (h || 1)) * 0.45;
+      const j = hash(seed + c * 31 + r * 57);
+      let fill;
+      if (warmth > 0.62) fill = `rgba(228,164,108,${0.22 + j * 0.16})`;
+      else if (warmth > 0.45) fill = `rgba(255,240,210,${0.07 + j * 0.09})`;
+      else if (warmth > 0.30) fill = `rgba(10,20,32,${0.08 + j * 0.10})`;
+      else fill = `rgba(8,17,28,${0.18 + j * 0.15})`;
+      poly(ctx, quad, fill);
     }
   }
   ctx.restore();
 }
 
-// One jagged crack: a short deterministic lightning-walk polyline.
-function crack(ctx, x, y, len, seed, color, w = 0.11, dir = 1) {
+// Stone SHARDS clipped to a polygon — the replacement for circle
+// speckle on rock and deck. Both laptop panels called the round dots
+// "polkadot / terrazzo"; angular 3–4-sided chips in loose clusters read
+// as mineral grain. Deterministic via hash, identical every frame.
+function shards(ctx, pts, n, seed, dark, light, sMax = 0.3) {
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  ctx.save();
+  ctx.beginPath();
+  pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+  ctx.closePath();
+  ctx.clip();
+  const clusters = 5;
+  for (let i = 0; i < n; i++) {
+    const cl = i % clusters;
+    const ccx = minX + hash(seed + cl * 41 + 1) * (maxX - minX);
+    const ccy = minY + hash(seed + cl * 41 + 2) * (maxY - minY);
+    const spread = 0.16 + hash(seed + cl * 41 + 3) * 0.2;
+    const x = ccx + (hash(seed + i * 3 + 1) - 0.5) * (maxX - minX) * spread * 2;
+    const y = ccy + (hash(seed + i * 3 + 2) - 0.5) * (maxY - minY) * spread * 2;
+    const s = 0.05 + hash(seed + i * 7 + 3) * sMax;
+    const a = hash(seed + i * 11) * Math.PI;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const tri = [[-1, -0.6], [1, -0.3], [0.3, 1]].map(([px, py]) => [x + (px * ca - py * sa) * s, y + (px * sa + py * ca) * s]);
+    poly(ctx, tri, hash(seed + i * 13) < 0.62 ? dark : light);
+  }
+  ctx.restore();
+}
+
+// Break a polygon's ruler-straight silhouette: subdivide each long
+// edge with seeded perpendicular offsets (ledges, not curves). Both
+// panels named the trapezoid silhouettes as a top defect — real rock
+// has no straight edges. Corners are preserved, order is preserved.
+function jagged(pts, seed, amp = 0.35) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    out.push(a);
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    const steps = Math.min(3, Math.floor(len / 3.2));
+    if (steps < 1 || len < 2.4) continue;
+    const nx = -dy / len, ny = dx / len;
+    for (let k = 1; k <= steps; k++) {
+      const t = k / (steps + 1);
+      const off = (hash(seed + i * 37 + k * 7) - 0.5) * 2 * amp * (0.5 + hash(seed + i * 53 + k) * 0.5);
+      out.push([a[0] + dx * t + nx * off, a[1] + dy * t + ny * off]);
+    }
+  }
+  return out;
+}
+
+// Warm rim light along the UPPER edges of a (jagged) rock outline —
+// the sun side catches the copper sun, the shade side stays bare.
+function rimTop(ctx, pts, color = 'rgba(238,166,102,0.55)', wdt = 0.2) {
+  const ys = pts.map((p) => p[1]);
+  const midY = (Math.min(...ys) + Math.max(...ys)) / 2;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    if ((a[1] + b[1]) / 2 >= midY) line(ctx, [a, b], color, wdt);
+  }
+}
+
+// One FORKED crack: a deterministic lightning-walk with a branch —
+// panels found the old single strokes unreadable ("2–3 garis pendek
+// terpisah"). The branch leaves the middle joint at an angle.
+function crack(ctx, x, y, len, seed, color, w = 0.13, dir = 1) {
   const pts = [[x, y]];
   const steps = 4;
   for (let k = 1; k <= steps; k++) {
     pts.push([x + dir * (hash(seed + k * 7) - 0.5) * 0.9, y - (len / steps) * k]);
   }
   line(ctx, pts, color, w);
+  const mid = pts[2];
+  const br = [[mid[0], mid[1]]];
+  for (let k = 1; k <= 2; k++) {
+    br.push([mid[0] + dir * (0.35 + hash(seed + k * 19) * 0.5) * k * 0.6, mid[1] - (len / steps) * k * 0.7]);
+  }
+  line(ctx, br, color, w * 0.7);
 }
 
 // Soft radial glow (hero elements, flashes) centred at a world point.
@@ -351,10 +436,10 @@ function sceneCoast(ctx, view) {
   const ig = ctx.createLinearGradient(0, 3.4, 0, 0);
   ig.addColorStop(0, '#0b2c40');
   ig.addColorStop(1, '#03141f');
-  poly(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], ig);
+  poly(ctx, jagged([[30, 0], [36, 2.6], [44, 3.4], [52, 0]], 431, 0.3), ig);
   facets(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], 423, 3, 1);
   line(ctx, [[36, 2.6], [44, 3.4]], 'rgba(190,230,255,0.35)', 0.14);
-  speckle(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], 20, 414, 'rgba(0,0,0,0.36)', 'rgba(160,220,255,0.24)', 0.15);
+  shards(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], 20, 414, 'rgba(0,0,0,0.36)', 'rgba(160,220,255,0.24)', 0.22);
   groundBand(ctx, 0, '#04141d', 'rgba(140,220,255,0.55)');
   // Sediment texture on the sea floor.
   speckleRect(ctx, -52, -2.6, 104, 2.6, 70, 515, 'rgba(0,0,0,0.35)', 'rgba(150,210,240,0.13)', 0.13);
@@ -561,28 +646,30 @@ function sceneHighway(ctx, view) {
   ctx.beginPath(); ctx.arc(19, 15.5, 6.4, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(232,134,90,0.25)'; ctx.lineWidth = 0.35; ctx.stroke();
   circle(ctx, 19, 15.5, 5.4, '#e8865a');
-  // Mesas, far to near — each a real rock mass now: a vertical value
-  // gradient (lit top, dark base), a shadow facet down one flank,
-  // strata banding, and speckle across the face.
-  const mesa = (pts, topCol, botCol, strataYs, seed) => {
+  // Mesas, far to near. Panel pass 2 (Neon + AI Studio + DeepSeek):
+  // jagged silhouettes (no ruler trapezoids), macro facets answering
+  // the sun, shard grain — and NO strata hairlines anywhere: uniform
+  // horizontal lines were the single most-hated element ("kertas
+  // bergaris"). Far mesas are hazed toward the sky and carry no grain,
+  // so depth separates by layer.
+  const mesa = (pts, topCol, botCol, seed, haze = 0) => {
+    const jp = jagged(pts, seed + 3, 0.38);
     const g = ctx.createLinearGradient(0, pts[0][1], 0, pts[2][1]);
     g.addColorStop(0, topCol);
     g.addColorStop(1, botCol);
-    poly(ctx, pts, g);
+    poly(ctx, jp, g);
     const mx = (pts[0][0] + pts[1][0]) / 2;
     poly(ctx, [[mx + 2.5, pts[0][1]], [pts[1][0], pts[1][1]], [pts[2][0], pts[2][1]], [mx + 1.0, pts[3][1]]], 'rgba(13,26,36,0.15)');
-    facets(ctx, pts, seed + 7);
-    line(ctx, [[pts[0][0], pts[0][1]], [pts[1][0], pts[1][1]]], 'rgba(240,225,190,0.30)', 0.16);
-    for (const sy of strataYs) {
-      line(ctx, [[pts[0][0] + 1, sy], [pts[1][0] - 1, sy]], 'rgba(20,34,44,0.18)', 0.14);
-    }
-    speckle(ctx, pts, 34, seed, 'rgba(12,22,30,0.27)', 'rgba(238,228,200,0.16)', 0.2);
+    facets(ctx, jp, seed + 7, 3, 2);
+    rimTop(ctx, jp);
+    if (haze < 0.3) shards(ctx, jp, 30, seed, 'rgba(12,22,30,0.26)', 'rgba(238,228,200,0.15)', 0.3);
+    if (haze > 0) poly(ctx, jp, `rgba(139,166,175,${haze})`);
   };
-  mesa([[-52, 8.6], [-26, 8.6], [-24, 3.4], [-50, 3.4]], '#86a3b4', '#5c7a8c', [7.2, 5.6], 101);
-  mesa([[20, 9.4], [48, 9.4], [46, 3.8], [22, 3.8]], '#86a3b4', '#5c7a8c', [8.0, 6.3], 202);
-  mesa([[-14, 7.4], [6, 7.4], [4.5, 2.8], [-12.5, 2.8]], '#6f92a8', '#4a687e', [6.1, 4.7], 303);
-  mesa([[-44, 6.2], [-20, 6.2], [-18.6, 1.6], [-42, 1.6]], '#62869c', '#3e5a6c', [5.0, 3.6, 2.4], 404);
-  mesa([[26, 6.6], [50, 6.6], [48.4, 1.8], [27.6, 1.8]], '#62869c', '#3e5a6c', [5.4, 3.9], 505);
+  mesa([[-52, 8.6], [-26, 8.6], [-24, 3.4], [-50, 3.4]], '#86a3b4', '#5c7a8c', 101, 0.38);
+  mesa([[20, 9.4], [48, 9.4], [46, 3.8], [22, 3.8]], '#86a3b4', '#5c7a8c', 202, 0.38);
+  mesa([[-14, 7.4], [6, 7.4], [4.5, 2.8], [-12.5, 2.8]], '#6f92a8', '#4a687e', 303, 0.45);
+  mesa([[-44, 6.2], [-20, 6.2], [-18.6, 1.6], [-42, 1.6]], '#62869c', '#3e5a6c', 404, 0);
+  mesa([[26, 6.6], [50, 6.6], [48.4, 1.8], [27.6, 1.8]], '#62869c', '#3e5a6c', 505, 0);
   // The gorge interior: shadowed rock walls between the cliffs, strata
   // spanning the full width — without this the sky's sandy gradient
   // bottom shows through as a bare trapezoid.
@@ -595,36 +682,45 @@ function sceneHighway(ctx, view) {
   ctx.fillStyle = gg;
   ctx.fill();
   facets(ctx, [[-7, 3.3], [7, 3.3], [17, -9], [-17, -9]], 912, 3, 2);
-  speckle(ctx, [[-7, 3.3], [7, 3.3], [17, -9], [-17, -9]], 40, 909, 'rgba(8,14,20,0.30)', 'rgba(200,190,160,0.10)', 0.2);
-  for (const sy of [1.8, 0.2, -1.6, -3.4, -5.2]) {
-    const hw3 = 7 + (3.3 - sy) * 0.81;
-    line(ctx, [[-hw3, sy], [hw3, sy]], 'rgba(14,24,34,0.17)', 0.15);
-  }
+  shards(ctx, [[-7, 3.3], [7, 3.3], [17, -9], [-17, -9]], 40, 909, 'rgba(8,14,20,0.30)', 'rgba(200,190,160,0.10)', 0.3);
   // The gorge cliffs: faces start under the deck slabs (top 4.35, bottom
   // 3.15) and fall away to a shadowed floor. Strata lines span each
   // face, clipped to the sloping inner edge.
   const cliff = (side) => {
     const x0 = side * 7, x1 = side * 44;
-    const pts = [[x0, 3.3], [x1, 3.3], [x1, -9], [side * 16, -9], [side * 10.5, -2], [x0, 0.8]];
+    const raw = [[x0, 3.3], [x1, 3.3], [x1, -9], [side * 16, -9], [side * 10.5, -2], [x0, 0.8]];
+    const pts = jagged(raw, side < 0 ? 720 : 820, 0.42);
     // Rock, not a flat card: vertical gradient (sunlit rim up top,
     // shadowed base), a darker facet hugging the gorge-side slope,
-    // strata, speckle across the face, and cracks walking down it.
+    // macro sun facets, shard grain, forked cracks — and NO strata
+    // hairlines (panel pass 2: they were the loudest "ruled paper"
+    // signal on the whole face).
     const cg = ctx.createLinearGradient(0, 3.3, 0, -9);
     cg.addColorStop(0, '#4b6b80');
     cg.addColorStop(0.55, '#38566a');
     cg.addColorStop(1, '#243b4c');
     poly(ctx, pts, cg);
     poly(ctx, [[x0, 3.3], [x0 + side * 3.1, 3.3], [side * 13.2, -2.2], [side * 17.6, -9], [side * 16, -9], [side * 10.5, -2], [x0, 0.8]], 'rgba(10,20,28,0.22)');
-    const innerX = (sy) => (sy >= 0.8 ? x0 : sy >= -2 ? x0 + side * (0.8 - sy) * 1.25 : side * (10.5 + ((-2 - sy) / 7) * 5.5));
-    for (let i = 0; i < 9; i++) {
-      const sy = 2.4 - i * 1.15;
-      line(ctx, [[innerX(sy) + side * 0.35, sy], [x1 - side * 0.6, sy]], `rgba(16,28,38,${0.26 - i * 0.014})`, 0.15);
-    }
-    facets(ctx, pts, (side < 0 ? 707 : 808) + 5, 4, 3);
-    speckle(ctx, pts, 64, side < 0 ? 707 : 808, 'rgba(10,19,27,0.30)', 'rgba(226,214,182,0.16)', 0.2);
+    facets(ctx, pts, (side < 0 ? 707 : 808) + 5, 3, 2);
+    shards(ctx, pts, 56, side < 0 ? 707 : 808, 'rgba(10,19,27,0.30)', 'rgba(226,214,182,0.16)', 0.3);
+    // Contact shadow (AO) pooled under the deck overhang — the deck
+    // must sit ON the cliff, not float in front of it (DeepSeek #3,
+    // AI Studio #2).
+    ctx.save();
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+    ctx.closePath();
+    ctx.clip();
+    const ao = ctx.createLinearGradient(0, 3.3, 0, 1.4);
+    ao.addColorStop(0, 'rgba(5,9,15,0.42)');
+    ao.addColorStop(1, 'rgba(5,9,15,0)');
+    ctx.fillStyle = ao;
+    ctx.fillRect(Math.min(x0, x1), 1.4, Math.abs(x1 - x0), 1.9);
+    ctx.restore();
+    rimTop(ctx, pts);
     const seedB = side < 0 ? 1200 : 1500;
     for (let i = 0; i < 3; i++) {
-      crack(ctx, side * (16 + i * 8.5 + hash(seedB + i) * 3), 2.3 - hash(seedB + i * 3) * 0.8, 2.6, seedB + i * 31, 'rgba(10,18,26,0.42)', 0.11, side);
+      crack(ctx, side * (16 + i * 8.5 + hash(seedB + i) * 3), 2.3 - hash(seedB + i * 3) * 0.8, 2.6, seedB + i * 31, 'rgba(10,18,26,0.45)', 0.13, side);
     }
     line(ctx, [[x0, 0.8], [side * 10.5, -2], [side * 16, -9]], 'rgba(10,20,28,0.5)', 0.22);
     // A lighter cap band just under the deck — worn rock at the rim.
@@ -634,19 +730,21 @@ function sceneHighway(ctx, view) {
   // Boulders resting on the cliff tops (drawn before the deck bodies).
   poly(ctx, [[-34.5, 4.3], [-32.8, 5.15], [-31.2, 4.3]], '#33505f');
   poly(ctx, [[28.6, 4.3], [30.1, 5.0], [31.6, 4.3]], '#33505f');
-  speckle(ctx, [[-34.5, 4.3], [-32.8, 5.15], [-31.2, 4.3]], 6, 111, 'rgba(8,16,22,0.3)', 'rgba(220,208,175,0.16)', 0.09);
-  speckle(ctx, [[28.6, 4.3], [30.1, 5.0], [31.6, 4.3]], 6, 222, 'rgba(8,16,22,0.3)', 'rgba(220,208,175,0.16)', 0.09);
+  shards(ctx, [[-34.5, 4.3], [-32.8, 5.15], [-31.2, 4.3]], 6, 111, 'rgba(8,16,22,0.3)', 'rgba(220,208,175,0.16)', 0.12);
+  shards(ctx, [[28.6, 4.3], [30.1, 5.0], [31.6, 4.3]], 6, 222, 'rgba(8,16,22,0.3)', 'rgba(220,208,175,0.16)', 0.12);
   // Gorge floor shadow + dust haze pooled at the bottom.
   const fg = ctx.createLinearGradient(0, -2, 0, -9);
   fg.addColorStop(0, 'rgba(24,38,48,0)');
   fg.addColorStop(1, 'rgba(24,38,48,0.55)');
   ctx.fillStyle = fg; ctx.fillRect(-44, -9, 88, 7);
-  for (let i = 0; i < 3; i++) {
-    ctx.beginPath();
-    ctx.ellipse(-6 + i * 7 + Math.sin(view.pulse * 0.3 + i * 2.2) * 0.8, -4.6 - i * 1.1, 6.5, 1.0, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(216,198,164,0.10)';
-    ctx.fill();
-  }
+  // Fog pooled in the gorge: one soft vertical haze band, NOT the old
+  // pasted-on ellipses (both panels flagged them as stickers).
+  const fog = ctx.createLinearGradient(0, -3.2, 0, -6.4);
+  fog.addColorStop(0, 'rgba(216,198,164,0)');
+  fog.addColorStop(0.5, 'rgba(216,198,164,0.13)');
+  fog.addColorStop(1, 'rgba(216,198,164,0)');
+  ctx.fillStyle = fog;
+  ctx.fillRect(-20 + Math.sin(view.pulse * 0.3) * 0.8, -6.4, 40, 3.2);
   // Dust motes drifting in the light.
   for (let i = 0; i < 26; i++) {
     const dx = -34 + hash(i * 3 + 5) * 68 + Math.sin(view.pulse * 0.22 + i) * 0.7;
@@ -1105,16 +1203,28 @@ function drawBody(view, body) {
     // Level slabs sit IN the dark stages: wash them down (ground slabs
     // deeper, elevated decks lighter) so they read as built decks of the
     // scene, not bright roads laid over it.
-    poly(ctx, corners, body.y + body.h / 2 <= 0.25 ? 'rgba(5,9,16,0.42)' : 'rgba(5,9,16,0.26)');
-    // Architecture dressing: a lit top edge and a shaded base, so big
-    // level blocks read as built structures rather than single flat
-    // colour fields.
-    poly(ctx, rectAt(body, 0, body.h * 0.43, body.w, body.h * 0.14), 'rgba(255,255,255,0.13)');
+    const elevated = body.y + body.h / 2 > 0.25;
+    // Drop shadow under an elevated deck, cast onto the cliff below —
+    // the deck must sit ON the rock, not hover (panel pass 2).
+    if (elevated) {
+      const sh = ctx.createLinearGradient(0, corners[0][1], 0, corners[0][1] - 0.6);
+      sh.addColorStop(0, 'rgba(4,8,14,0.40)');
+      sh.addColorStop(1, 'rgba(4,8,14,0)');
+      ctx.fillStyle = sh;
+      ctx.fillRect(Math.min(corners[0][0], corners[1][0]), corners[0][1] - 0.6, body.w, 0.6);
+    }
+    poly(ctx, corners, elevated ? 'rgba(5,9,16,0.26)' : 'rgba(5,9,16,0.42)');
+    // Three-layer deck section (AI Studio): a dark asphalt driving
+    // band on top, a pale curb line under it, the concrete body below.
+    poly(ctx, rectAt(body, 0, body.h * 0.40, body.w, body.h * 0.20), 'rgba(13,17,23,0.62)');
+    poly(ctx, rectAt(body, 0, body.h * 0.27, body.w, body.h * 0.06), 'rgba(226,232,238,0.20)');
     poly(ctx, rectAt(body, 0, -body.h * 0.43, body.w, body.h * 0.14), 'rgba(0,0,0,0.16)');
-    // Stone speckle instead of the old panel seams + hairlines — those
-    // read as a tiled grid ("tekstur kotak-kotak", user 03:22). The
-    // deck is worn rock/concrete: grain, not tiles.
-    speckle(ctx, corners, Math.round(body.w * 1.7), 5000 + Math.round(body.x * 10) + Math.round(body.y * 100), 'rgba(0,0,0,0.20)', 'rgba(255,255,255,0.10)', 0.13);
+    // Stone SHARDS instead of panel seams, hairlines (the old "tekstur
+    // kotak-kotak", user 03:22) and round dots (panels: polkadot). The
+    // seed is the body's stable id — Luna's review caught the old
+    // position-rounded seed, which would reseed the grain if a slab
+    // ever moved.
+    shards(ctx, corners, Math.round(body.w * 2.0), 5000 + (body.id || 0) * 131, 'rgba(0,0,0,0.20)', 'rgba(255,255,255,0.10)', 0.09);
     return;
   }
   const w = body.w, h = body.h;
@@ -1215,16 +1325,22 @@ function drawZones(view, game) {
   for (const z of game.zones || []) {
     ctx.strokeStyle = color;
     ctx.globalAlpha = 0.85;
+    // Zone guides carry a dark underlay and a thicker dash than before
+    // — at the small sizes the owner plays at, a 0.09 hairline dash
+    // simply vanishes (AI Studio, keterbacaan 6/10).
     if (z.kind === 'hline') {
-      line(ctx, [[z.x0, z.y], [z.x1, z.y]], color, 0.09, [0.85, 0.5]);
+      line(ctx, [[z.x0, z.y], [z.x1, z.y]], 'rgba(24,18,6,0.55)', 0.30, [0.85, 0.5]);
+      line(ctx, [[z.x0, z.y], [z.x1, z.y]], color, 0.16, [0.85, 0.5]);
       ctx.globalAlpha = 1;
       label(view, (z.x0 + z.x1) / 2, z.y + 1.05, z.label, { color });
     } else if (z.kind === 'vline') {
-      line(ctx, [[z.x, z.y0], [z.x, z.y1]], color, 0.09, [0.85, 0.5]);
+      line(ctx, [[z.x, z.y0], [z.x, z.y1]], 'rgba(24,18,6,0.55)', 0.30, [0.85, 0.5]);
+      line(ctx, [[z.x, z.y0], [z.x, z.y1]], color, 0.16, [0.85, 0.5]);
       ctx.globalAlpha = 1;
       label(view, z.x + 2.6, z.y1 - 0.7, z.label, { color, align: 'left' });
     } else if (z.kind === 'box') {
-      line(ctx, [[z.x0, z.y0], [z.x1, z.y0], [z.x1, z.y1], [z.x0, z.y1], [z.x0, z.y0]], color, 0.09, [0.85, 0.5]);
+      line(ctx, [[z.x0, z.y0], [z.x1, z.y0], [z.x1, z.y1], [z.x0, z.y1], [z.x0, z.y0]], 'rgba(24,18,6,0.55)', 0.30, [0.85, 0.5]);
+      line(ctx, [[z.x0, z.y0], [z.x1, z.y0], [z.x1, z.y1], [z.x0, z.y1], [z.x0, z.y0]], color, 0.16, [0.85, 0.5]);
       ctx.globalAlpha = 1;
       label(view, Math.max(z.x0 + 3.4, -20.5 + 3.4), z.y1 - 0.85, z.label, { color, align: 'left' });
     }
