@@ -924,6 +924,7 @@ export function createRenderer(canvas) {
   );
   floor.position.set(0, -0.6, -2);
   floor.receiveShadow = true;
+  floor.userData.flatSingle = true; // theme code restyles floor.material.color
   scene.add(floor);
 
   const floorGrid = new THREE.GridHelper(WORLD_W + 26, 28, 0x635b78, 0x3b364c);
@@ -956,6 +957,11 @@ export function createRenderer(canvas) {
     rulerGroup.add(tick);
   }
   scene.add(rulerGroup);
+
+  // Flat-illustration pass: convert every lit surface in the static scene
+  // (themed props, silhouettes, floor, strip, ruler) to unlit flat colour.
+  // Body meshes are converted at creation in renderFrame.
+  flattenObject(scene);
 
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 300);
   const view = {
@@ -1299,6 +1305,48 @@ const BP_NAVY = 0x0d2b4d;
 // ---- View modes (Stress / Blueprint) -------------------------------------
 // Toggle-time material restyle, never per-frame: each material's original
 // look is captured once into userData._orig and restored verbatim on exit.
+// ---- Flat-illustration conversion ----------------------------------------
+// The Tidewright discipline the rebuild targets is FLAT ILLUSTRATION, not lit
+// 3D: no light rig, no specular, no shadow shading. Every lit
+// (MeshStandardMaterial) surface is therefore converted to unlit flat colour.
+// Box faces get fixed paper shades (top lightest, underside darkest) so
+// stacked parts stay readable without lights; emissive is folded into the
+// base colour (basic materials have no emissive channel). Applied once to
+// the static scene in createRenderer and to every body mesh at creation.
+// Meshes flagged userData.flatSingle keep ONE material (the floor's colour
+// is restyled per theme via material.color, which an array would break).
+const FACE_SHADE = [0.92, 0.84, 1.2, 0.58, 1.0, 0.8]; // +x, -x, +y, -y, +z, -z
+function flatMat(mat, shade = 1) {
+  const c = mat.color.clone();
+  if (mat.emissive) c.add(mat.emissive);
+  c.multiplyScalar(shade);
+  const out = new THREE.MeshBasicMaterial({
+    color: c,
+    transparent: mat.transparent,
+    opacity: mat.opacity,
+    blending: mat.blending,
+    side: mat.side,
+    depthWrite: mat.depthWrite,
+    fog: mat.fog,
+  });
+  out.userData._flatBase = out.color.getHex();
+  return out;
+}
+function flattenObject(root) {
+  root.traverse((m) => {
+    if (!m.isMesh || !m.material || Array.isArray(m.material)) return;
+    const mat = m.material;
+    if (!mat.isMeshStandardMaterial) return;
+    if (!m.userData.flatSingle && m.geometry && m.geometry.type === 'BoxGeometry' && m.geometry.groups.length === 6) {
+      m.material = FACE_SHADE.map((s) => flatMat(mat, s));
+    } else {
+      m.material = flatMat(mat);
+    }
+    m.castShadow = false;
+    m.receiveShadow = false;
+  });
+}
+
 function captureMat(mat) {
   if (mat.userData._orig || !mat.color) return;
   mat.userData._orig = {
@@ -1311,29 +1359,32 @@ function captureMat(mat) {
 
 function styleMeshForMode(mesh, mode) {
   mesh.traverse((m) => {
-    if (!m.isMesh || !m.material || !m.material.color) return;
-    const mat = m.material;
-    captureMat(mat);
-    const o = mat.userData._orig;
-    if (!o) return;
-    if (mode === 'blueprint') {
-      if (mat.isMeshStandardMaterial) {
-        mat.color.setHex(0x2e5f8f).lerp(new THREE.Color(o.color), 0.16);
-        if (mat.emissive) mat.emissive.setHex(0x0a2038);
-        mat.roughness = 1;
-        mat.metalness = 0;
+    if (!m.isMesh || !m.material) return;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    for (const mat of mats) {
+      if (!mat || !mat.color) continue;
+      captureMat(mat);
+      const o = mat.userData._orig;
+      if (!o) continue;
+      if (mode === 'blueprint') {
+        if (mat.isMeshStandardMaterial) {
+          mat.color.setHex(0x2e5f8f).lerp(new THREE.Color(o.color), 0.16);
+          if (mat.emissive) mat.emissive.setHex(0x0a2038);
+          mat.roughness = 1;
+          mat.metalness = 0;
+        } else {
+          mat.color.setHex(0x9fc6ee);
+        }
+      } else if (mode === 'stress') {
+        mat.color.setHex(o.color).lerp(STRESS_DIM, 0.68);
+        if (mat.emissive) mat.emissive.setHex(0x000000);
       } else {
-        mat.color.setHex(0x9fc6ee);
-      }
-    } else if (mode === 'stress') {
-      mat.color.setHex(o.color).lerp(STRESS_DIM, 0.68);
-      if (mat.emissive) mat.emissive.setHex(0x000000);
-    } else {
-      mat.color.setHex(o.color);
-      if (mat.emissive) mat.emissive.setHex(o.emissive);
-      if (mat.isMeshStandardMaterial) {
-        mat.roughness = o.roughness;
-        mat.metalness = o.metalness;
+        mat.color.setHex(o.color);
+        if (mat.emissive) mat.emissive.setHex(o.emissive);
+        if (mat.isMeshStandardMaterial) {
+          mat.roughness = o.roughness;
+          mat.metalness = o.metalness;
+        }
       }
     }
   });
@@ -1627,6 +1678,7 @@ export function renderFrame(view, game, dt) {
     let mesh = view.meshes.get(body.id);
     if (!mesh) {
       mesh = meshFor(body);
+      flattenObject(mesh);
       view.meshes.set(body.id, mesh);
       view.scene.add(mesh);
       if (view._modeKey && view._modeKey !== 'normal') styleMeshForMode(mesh, view._modeKey);
@@ -1635,8 +1687,16 @@ export function renderFrame(view, game, dt) {
     mesh.position.set(body.x, body.y, z);
     mesh.rotation.z = -body.angle;
     if (body.material === 'tnt' && !game.stressView && !game.blueprintView) {
-      const m = mesh.material;
-      if (m.emissive) m.emissive.setHex(0x551000 + Math.floor(0x300800 * (0.5 + 0.5 * Math.sin(view.pulse * 7))));
+      // TNT pulse: flat materials have no emissive — breathe the front
+      // face's brightness around its captured flat base colour instead.
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const front = mats[mats.length === 6 ? 4 : 0];
+      if (front && front.userData._flatBase !== undefined) {
+        const f = 0.8 + 0.4 * (0.5 + 0.5 * Math.sin(view.pulse * 7));
+        front.color.setHex(front.userData._flatBase).multiplyScalar(f);
+      } else if (front && front.emissive) {
+        front.emissive.setHex(0x551000 + Math.floor(0x300800 * (0.5 + 0.5 * Math.sin(view.pulse * 7))));
+      }
     }
     if (body.userData && body.userData.piston) {
       mesh.scale.x = body.userData.piston.extended ? 1.6 : 1;
