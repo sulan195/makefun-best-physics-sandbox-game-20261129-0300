@@ -194,7 +194,7 @@ function buildSilhouettes() {
   addBlock(-7.5, 12.2, -8, 0.28, 0.5, 0.3, 0.6, midMat);
 
   // Smoke puffs drifting off the smokestacks (soft dark discs, staggered).
-  const smokeMat = new THREE.MeshBasicMaterial({ color: 0x0d0a18, transparent: true, opacity: 0.5, fog: false, depthWrite: false });
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0x241c30, transparent: true, opacity: 0.38, fog: false, depthWrite: false });
   for (const [sx, sy, sr] of [[-17.8, 17.6, 1.7], [-16.9, 19.6, 2.3], [-15.6, 21.8, 3.1], [-13.4, 15.2, 1.4], [-12.6, 17.0, 2.0]]) {
     const puff = new THREE.Mesh(new THREE.CircleGeometry(sr, 22), smokeMat);
     puff.position.set(sx, sy, -18.6);
@@ -815,7 +815,7 @@ export function createRenderer(canvas) {
   // Foundry floor: higher-contrast forged-steel slab, crisp deck grid, glowing amber hazard strip.
   const floor = new THREE.Mesh(
     new THREE.BoxGeometry(WORLD_W + 28, 1.2, 26),
-    new THREE.MeshStandardMaterial({ color: 0x2b2938, roughness: 0.68, metalness: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: 0x2b2938, roughness: 0.92, metalness: 0.08 }),
   );
   floor.position.set(0, -0.6, -2);
   floor.receiveShadow = true;
@@ -997,6 +997,23 @@ function meshFor(body) {
         new THREE.MeshStandardMaterial({ color: 0xfff6e5, roughness: 0.5, emissive: 0x221400 }),
       );
       mesh.add(band);
+    } else if (body.group === 'domino' && body.h > 2) {
+      // Dominoes read as dominoes: ivory slab + dark centre line. They used
+      // to render as plain orange wood beams — the chain looked like falling
+      // planks, not a domino run.
+      mesh.material = new THREE.MeshStandardMaterial({ color: 0xf2ede2, roughness: 0.5, metalness: 0.02 });
+      const line = new THREE.Mesh(
+        new THREE.BoxGeometry(body.w + 0.04, 0.14, DEPTH + 0.04),
+        new THREE.MeshStandardMaterial({ color: 0x2b2b33, roughness: 0.6 }),
+      );
+      mesh.add(line);
+      const pip = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.13, 0.13, DEPTH + 0.05, 10),
+        new THREE.MeshStandardMaterial({ color: 0x2b2b33, roughness: 0.6 }),
+      );
+      pip.geometry.rotateX(Math.PI / 2);
+      pip.position.y = body.h * 0.26;
+      mesh.add(pip);
     } else if (body.group === 'vehicle' || body.group === 'truck') {
       // Vehicle dressing: painted chassis (the raw wood/steel slab read as a
       // crate, not a vehicle), cab at the FRONT (+x = direction of travel),
