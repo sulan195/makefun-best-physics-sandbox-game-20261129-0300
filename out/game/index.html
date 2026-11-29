@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tumbleforge — Physics Sandbox</title>
+<script type="importmap">{"imports": {"three": "./vendor/three.module.min.js"}}</script>
+<style>
+  :root {
+    --amber: #f5a623; --amber2: #ffd166; --orange: #e85d04; --ink: #f5efe4;
+    --dim: #b8a894; --panel: rgba(20, 16, 12, 0.9); --line: #4a3f33; --danger: #ef4444;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14100c; color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  #hud-top { position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; align-items: center;
+    gap: 14px; padding: 5px 14px; background: linear-gradient(180deg, rgba(18,14,11,.96), rgba(22,18,15,.82));
+    border-bottom: 2px solid var(--amber); }
+  .brand { min-width: 230px; }
+  .brand b { font-size: 19px; letter-spacing: .08em; color: var(--amber2); text-shadow: 0 0 12px rgba(245,166,35,.5); }
+  .brand span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .06em; color: #ffd591; text-transform: uppercase; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .pill { background: rgba(10,8,6,.7); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px;
+    font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pill i { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .06em; color: var(--dim); text-transform: uppercase; margin-right: 5px; }
+  .pill b { color: var(--amber2); }
+  #slowmo-badge { display: none; color: #7dd3fc; border-color: #38bdf8; }
+  #slowmo-badge.on { display: inline-block; }
+
+  #challenges { position: fixed; left: 10px; top: 64px; z-index: 20; width: 178px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  #challenges h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .chal { display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 3px 0;
+    padding: 6px 8px; background: #241d16; color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+    font-size: 12px; font-weight: 700; cursor: pointer; text-align: left; }
+  .chal:hover { border-color: var(--amber); }
+  .chal.active { background: #4a2f08; border-color: var(--amber); }
+  .chal .stars { color: var(--amber2); letter-spacing: 1px; font-size: 11px; }
+  #chal-goal { margin-top: 7px; font-size: 11px; line-height: 1.45; color: var(--dim); }
+
+  #toolbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 8px; z-index: 20;
+    display: flex; flex-direction: column; gap: 5px; align-items: center; max-width: 98vw; }
+  .tool-row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; }
+  .tool-row button, .tool-row select { font-family: inherit; }
+  .tool-row button { min-width: 44px; min-height: 34px; padding: 4px 8px; background: #2a211a; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .tool-row button:hover { border-color: var(--amber); }
+  .tool-row button.active { background: #6b3d05; border-color: var(--amber); color: #fff; }
+  .tool-row button.danger { border-color: #7f1d1d; color: #fca5a5; }
+  .tool-row select { background: #2a211a; color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+    font-size: 12px; padding: 4px; }
+  .tool-row label { font-size: 11px; font-weight: 800; color: var(--dim); text-transform: uppercase;
+    display: flex; align-items: center; gap: 4px; }
+  .tool-row input[type="range"] { width: 90px; accent-color: var(--amber); }
+  .tool-row .sep { width: 1px; background: var(--line); margin: 2px 3px; }
+
+  #popups { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
+  .popup { position: absolute; transform: translate(-50%, -50%); font-size: 20px; font-weight: 900;
+    color: var(--amber2); text-shadow: 0 2px 8px rgba(0,0,0,.9), 0 0 14px rgba(245,166,35,.6);
+    animation: rise 1.2s ease-out forwards; white-space: nowrap; }
+  @keyframes rise { 0% { opacity: 0; margin-top: 0; } 15% { opacity: 1; } 100% { opacity: 0; margin-top: -46px; } }
+  #toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 25; background: var(--panel);
+    border: 1px solid var(--amber); color: var(--amber2); border-radius: 6px; padding: 6px 14px;
+    font-size: 13px; font-weight: 700; display: none; }
+  #fallback { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;
+    background: #14100c; color: var(--ink); text-align: center; padding: 20px; font-size: 15px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Tumbleforge physics sandbox: build structures from beams, wheels and TNT, then knock them down"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<div id="hud-top">
+  <div class="brand"><b>TUMBLEFORGE</b><span>Build &middot; Break &middot; Score — 12 physics systems</span></div>
+  <div class="stats">
+    <span class="pill"><i>Score</i><b id="hud-score">0</b></span>
+    <span class="pill"><i>Best</i><b id="hud-best">0</b></span>
+    <span class="pill"><i>Challenge</i><b id="hud-chal">Free Play</b></span>
+    <span class="pill"><i>Time</i><b id="hud-time">0:00</b></span>
+    <span class="pill"><i>Debris</i><b id="hud-debris">0</b></span>
+    <span class="pill"><i>Gravity</i><b id="hud-grav">Earth</b></span>
+    <span class="pill" id="slowmo-badge">SLOW-MO &times;0.25</span>
+    <span class="pill"><i>FPS</i><b id="hud-fps">60</b></span>
+  </div>
+</div>
+
+<div id="challenges">
+  <h3>Challenges</h3>
+  <div id="chal-list"></div>
+  <div id="chal-goal">Free Play — build anything, break everything.</div>
+</div>
+
+<div id="toolbar">
+  <div class="tool-row" id="part-row"></div>
+  <div class="tool-row">
+    <label>Material <select id="mat-select">
+      <option value="wood">Wood</option><option value="steel">Steel</option><option value="rubber">Rubber</option>
+      <option value="glass">Glass</option><option value="ice">Ice</option><option value="boulder">Boulder</option>
+    </select></label>
+    <span class="sep"></span>
+    <label>Gravity <select id="grav-select">
+      <option value="earth">Earth</option><option value="moon">Moon</option>
+      <option value="zero">Zero-G</option><option value="jupiter">Jupiter</option>
+    </select></label>
+    <label>Wind <input type="range" id="wind-range" min="-10" max="10" step="1" value="0"><span id="wind-val">0</span></label>
+    <span class="sep"></span>
+    <button id="btn-go" title="Start the truck / catapult (Space)">▶ GO</button>
+    <button id="btn-wreck" title="Drop a wrecking ball (W)">🏗 Ball</button>
+    <button id="btn-bomb" title="Bomb at cursor (B)">💣 Bomb</button>
+    <button id="btn-quake" title="Earthquake (Q)">🌋 Quake</button>
+    <button id="btn-slow" title="Slow-motion collapse cam (S)">🐢 Slow-Mo</button>
+    <button id="btn-reset" title="Reset scene (R)">↺ Reset</button>
+    <button id="btn-pause" title="Pause (P)">⏸ Pause</button>
+    <button id="btn-mute" title="Mute (M)">🔊 Sound</button>
+  </div>
+</div>
+
+<div id="popups"></div>
+<div id="toast"></div>
+<div id="fallback"><div><b>Tumbleforge needs WebGL.</b><br>Your browser could not create a WebGL context, so the 3D sandbox cannot start.<br>Try desktop Chrome with hardware acceleration enabled.</div></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

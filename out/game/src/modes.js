@@ -1,0 +1,148 @@
+// Tumbleforge — challenge rules, scoring, stars and feats.
+// Pure logic over the game object; no DOM, no audio, no imports beyond physics/world helpers.
+
+export const CHALLENGES = [
+  { id: 'bridge', name: 'Bridge Challenge', goal: 'Span the 14-unit gap, then drive the truck across. 3 stars if nothing breaks.' },
+  { id: 'tower', name: 'Tower Challenge', goal: 'Build a player tower whose top stays above height 12 for 10 seconds.' },
+  { id: 'domino', name: 'Domino Run', goal: 'Tip the lever: chain all 12 dominoes, blow the TNT, ring the bell.' },
+  { id: 'catapult', name: 'Catapult Range', goal: 'Launch the boulder and smash the glass targets. Further = more points.' },
+  { id: 'derby', name: 'Destruction Derby', goal: 'Twelve balls drop into the arena. Score debris for 20 seconds.' },
+  { id: 'free', name: 'Free Play', goal: 'Build anything, break everything. Score comes from debris.' },
+];
+
+export const FEATS = [
+  { id: 'firstCollapse', name: 'First Collapse', desc: 'Break 10 parts in one collapse' },
+  { id: 'tower10', name: 'Ten-Second Tower', desc: 'Hold a tower above height 12 for 10 seconds' },
+  { id: 'bridgeMaster', name: 'Bridge Master', desc: 'Bridge crossed with 3 stars' },
+  { id: 'chain10', name: 'Chain Reaction', desc: 'One explosion sets off another TNT' },
+  { id: 'derby100', name: 'Debris Storm', desc: 'Score 100 debris points in Derby' },
+];
+
+export function addScore(game, points, x, y, label) {
+  game.score += points;
+  // Push the popup event whenever there is a label to show — a 0-point label
+  // (e.g. the staged 'COLLAPSE CAM x0.25' caption) is a real popup, not a no-op.
+  if (points !== 0 || label) {
+    game.world.events.push({ type: 'score', x, y, points, label: label || `+${points}` });
+  }
+  return game.score;
+}
+
+export function awardStars(game, n) {
+  if (!game.challengeState) return 0;
+  game.challengeState.stars = Math.max(game.challengeState.stars, n);
+  game.stars[game.challenge] = game.challengeState.stars;
+  return game.challengeState.stars;
+}
+
+function finishChallenge(game, stars) {
+  if (!game.challengeState || game.challengeState.done) return;
+  game.challengeState.done = true;
+  awardStars(game, stars);
+  addScore(game, stars * 100, 0, 18, `CHALLENGE COMPLETE — ${stars} STARS`);
+}
+
+export function updateChallenge(game, dt) {
+  const cs = game.challengeState;
+  if (!cs) return;
+  cs.elapsed += dt;
+  const world = game.world;
+
+  // Debris scoring in free play and derby: every broken player/level part is worth points.
+  for (const ev of world.events) {
+    if (ev.type === 'break') {
+      if (game.challenge === 'free' || game.challenge === 'derby') {
+        addScore(game, 10, ev.x, ev.y, '+10 DEBRIS');
+      }
+      if (game.challenge === 'bridge') game._bridgeBroken += 1;
+    }
+    if (ev.type === 'explode' && game.challenge === 'bridge') game._bridgeBroken += 1;
+  }
+
+  if (game.challenge === 'bridge') {
+    if (cs.started && !cs.done && game.truck) {
+      const chassis = world.bodies.find((b) => b.id === game.truck.chassisId);
+      if (chassis && chassis.x > 7) {
+        const stars = game._bridgeBroken === 0 ? 3 : game._bridgeBroken <= 2 ? 2 : 1;
+        finishChallenge(game, stars);
+      }
+      if (chassis && (chassis.y < -2 || chassis.dead)) {
+        cs.done = true; // truck fell — no stars, rebuild and try again
+      }
+    }
+    return;
+  }
+
+  if (game.challenge === 'tower') {
+    let top = 0;
+    for (const b of world.bodies) {
+      if (b.dead || b.group !== 'player') continue;
+      const h = b.y + (b.shape === 'circle' ? b.r : b.h / 2);
+      if (h > top) top = h;
+    }
+    if (top > 12) {
+      game._towerHold += dt;
+      if (game._towerHold >= 10 && !cs.done) {
+        finishChallenge(game, top >= 20 ? 3 : top >= 16 ? 2 : 1);
+      }
+    } else if (top < 8) {
+      game._towerHold = 0;
+    }
+    return;
+  }
+
+  if (game.challenge === 'domino') {
+    let fallen = 0;
+    for (const b of world.bodies) {
+      if (b.group === 'domino' && Math.abs(b.angle) > 0.5) fallen += 1;
+    }
+    game._dominoFallen = Math.max(game._dominoFallen, fallen);
+    const bell = world.bodies.find((b) => b.group === 'bell');
+    if (bell && game._bellHomeX === undefined) { game._bellHomeX = bell.x; game._bellHomeY = bell.y; }
+    const bellHit = bell && (Math.abs(bell.x - (game._bellHomeX ?? bell.x)) > 2 || Math.abs(bell.y - (game._bellHomeY ?? bell.y)) > 2 || bell.dead);
+    if (bellHit && !cs.done) {
+      finishChallenge(game, game._dominoFallen >= 10 ? 3 : game._dominoFallen >= 6 ? 2 : 1);
+    }
+    return;
+  }
+
+  if (game.challenge === 'catapult') {
+    if (cs.started && !game._catapultScored) {
+      const boulder = world.bodies.find((b) => b.group === 'catapult' && b.shape === 'circle');
+      const targets = world.bodies.filter((b) => b.group === 'target');
+      const smashed = 3 - targets.filter((t) => !t.dead).length;
+      if (boulder && boulder.y < 1.2 && boulder.vy <= 0.5 && (boulder.x > -18 || world.time > 2)) {
+        const dist = Math.max(0, Math.round(boulder.x + 24));
+        const points = dist * 10 + smashed * 150;
+        addScore(game, points, boulder.x, boulder.y + 2, `+${points} LAUNCH`);
+        game._catapultScored = true;
+        finishChallenge(game, points >= 500 ? 3 : points >= 300 ? 2 : 1);
+      }
+    }
+    return;
+  }
+
+  if (game.challenge === 'derby') {
+    game._derbyElapsed += dt;
+    if (game._derbyElapsed >= 20 && !cs.done) {
+      const stars = game.score >= 300 ? 3 : game.score >= 150 ? 2 : 1;
+      finishChallenge(game, stars);
+    }
+  }
+}
+
+export function checkFeats(game) {
+  const unlocked = [];
+  const grant = (id) => {
+    if (!game.feats.has(id)) {
+      game.feats.add(id);
+      unlocked.push(id);
+    }
+  };
+  if (game.world.debris >= 10) grant('firstCollapse');
+  if (game.challenge === 'tower' && game.challengeState?.done) grant('tower10');
+  if (game.challenge === 'bridge' && game.stars.bridge === 3) grant('bridgeMaster');
+  if (game.world.events.some((e) => e.type === 'explode' && e.chain)) grant('chain10');
+  if (game.challenge === 'derby' && game.score >= 100) grant('derby100');
+  return unlocked;
+}
