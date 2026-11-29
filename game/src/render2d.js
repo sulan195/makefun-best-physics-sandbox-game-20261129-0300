@@ -587,7 +587,7 @@ function sceneFoundry(ctx, view) {
   line(ctx, [[-8.2, 23.4], [-5.9, 19.3]], '#0d0714', 0.2);
   line(ctx, [[-2.6, 23.4], [-4.9, 19.3]], '#0d0714', 0.2);
   poly(ctx, [[-5.85, 19.5], [-4.95, 19.5], [-4.95, 18.6], [-5.85, 18.6]], '#0d0714'); // hook block
-  glow(ctx, -4.6, 10.5, 7, 'rgba(255,150,50,0.9)', 0.5);
+  glow(ctx, -4.6, 10.5, 7, 'rgba(255,150,50,0.9)', 0.46 + 0.07 * Math.sin(view.pulse * 7.3));
   // Pot body in its own tilted frame (tilt -0.3 rad, pouring toward +x).
   const PC = { x: -5.6, y: 16.4 }, TILT = -0.3;
   const lp = (lx, ly) => [PC.x + lx * Math.cos(TILT) - ly * Math.sin(TILT), PC.y + lx * Math.sin(TILT) + ly * Math.cos(TILT)];
@@ -600,17 +600,58 @@ function sceneFoundry(ctx, view) {
   ctx.fillStyle = '#ffcf7d';
   ctx.fill();
   const lip = lp(2.42, 1.35);
-  // The stream: a slightly arcing tapered band from the lip to the mould.
+  // The stream: an ANIMATED pour (user order 30 Nov 04:22 — the old static
+  // band read as a frozen ribbon, not falling lava). One shared centreline,
+  // a quadratic from the lip to the pool, carries the band, the flowing
+  // core dashes and the falling droplets, so nothing can detach from the
+  // silhouette (Luna's review). The band THINS as it falls — faster means
+  // narrower, the cue Qwen ranks first for "falling" — bright dashes scroll
+  // down its core (DeepSeek), and seeded droplets accelerate along the
+  // curve with u = age^2 and stretch as they speed up (GPT-OSS 120B).
+  // Every phase is frac(pulse * rate + seed): seamless, no wraparound pop.
   const poolPt = [-3.6, 5.15];
-  ctx.beginPath();
-  ctx.moveTo(lip[0] - 0.24, lip[1]);
-  ctx.quadraticCurveTo(lip[0] + 0.5, (lip[1] + poolPt[1]) / 2, poolPt[0] - 0.17, poolPt[1]);
-  ctx.lineTo(poolPt[0] + 0.17, poolPt[1]);
-  ctx.quadraticCurveTo(lip[0] + 0.72, (lip[1] + poolPt[1]) / 2, lip[0] + 0.24, lip[1]);
-  ctx.closePath();
-  ctx.fillStyle = '#ffb347';
-  ctx.fill();
-  line(ctx, [[lip[0] + 0.05, lip[1] - 0.1], [poolPt[0] + 0.02, poolPt[1] + 0.1]], '#ffe9bb', 0.13);
+  const sCtrl = [lip[0] + 0.61, (lip[1] + poolPt[1]) / 2];
+  const sPt = (u) => {
+    const v = 1 - u;
+    return [v * v * lip[0] + 2 * v * u * sCtrl[0] + u * u * poolPt[0],
+            v * v * lip[1] + 2 * v * u * sCtrl[1] + u * u * poolPt[1]];
+  };
+  const SEG = 10, bandL = [], bandR = [], inL = [], inR = [];
+  for (let i = 0; i <= SEG; i++) {
+    const u = i / SEG, p = sPt(u);
+    const w = 0.25 - 0.115 * u + Math.sin(view.pulse * 6 + u * 9) * 0.012 * u;
+    bandL.push([p[0] - w, p[1]]); bandR.push([p[0] + w, p[1]]);
+    inL.push([p[0] - w * 0.55, p[1]]); inR.push([p[0] + w * 0.55, p[1]]);
+  }
+  poly(ctx, [...bandL, ...bandR.reverse()], '#ffb347');
+  poly(ctx, [...inL, ...inR.reverse()], '#ffc65c');
+  // Core flow: bright dashes travelling down the centreline, dissolving
+  // into the pool instead of popping at the surface.
+  for (let i = 0; i < 7; i++) {
+    const u = (i / 7 + view.pulse * 0.8) % 1;
+    if (u > 0.94) continue;
+    ctx.save();
+    ctx.globalAlpha = 0.85 * Math.max(0, 1 - u * 0.85);
+    line(ctx, [sPt(u), sPt(Math.min(1, u + 0.03)), sPt(Math.min(1, u + 0.06))], '#ffe9bb', 0.13);
+    ctx.restore();
+  }
+  // Falling droplets: gravity-paced (age^2), elongating with speed, glued
+  // to the centreline with only a whisper of lateral drift.
+  for (let i = 0; i < 6; i++) {
+    const age = (view.pulse / 0.95 + hash(i * 23 + 5)) % 1;
+    const u = age * age;
+    const p = sPt(u);
+    const px = p[0] + Math.sin(age * 9 + i * 2.4) * 0.07 * u;
+    const r = 0.10 + hash(i * 29) * 0.06, st = 1 + 1.7 * age;
+    ctx.beginPath();
+    ctx.ellipse(px, p[1], r * 0.72, r * st, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffb347';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(px, p[1], r * 0.36, r * st * 0.55, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffe9bb';
+    ctx.fill();
+  }
   // Casting mould: open trapezoid box on a riveted stand, molten pool inside.
   poly(ctx, [[-6.6, 0], [-2.6, 0], [-2.6, 3.5], [-6.6, 3.5]], '#170b1c');
   line(ctx, [[-6.6, 1.8], [-2.6, 1.8]], '#2a1a30', 0.16);
@@ -621,10 +662,38 @@ function sceneFoundry(ctx, view) {
   ctx.ellipse(-3.6, 5.22, 1.75, 0.36, 0, 0, Math.PI * 2);
   ctx.fillStyle = '#ffc65c';
   ctx.fill();
-  for (let i = 0; i < 9; i++) {
-    const sx = -3.6 + (hash(i * 11) - 0.5) * 2.8;
-    const sy = 5.3 + hash(i * 17) * 1.0 + Math.sin(view.pulse * 2 + i * 2.1) * 0.12;
-    circle(ctx, sx, sy, 0.13, '#ffc65c');
+  // Impact disc: the strike point shimmers as fresh metal lands.
+  ctx.save();
+  ctx.globalAlpha = 0.30 + 0.14 * Math.sin(view.pulse * 9);
+  ctx.beginPath();
+  ctx.ellipse(-3.6, 5.22, 0.42, 0.13, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffe9bb';
+  ctx.fill();
+  ctx.restore();
+  // Ripple rings expanding across the pool from the strike point.
+  for (let i = 0; i < 3; i++) {
+    const f = (view.pulse * 0.7 + i / 3) % 1;
+    ctx.save();
+    ctx.globalAlpha = 0.5 * (1 - f);
+    ctx.beginPath();
+    ctx.ellipse(-3.6, 5.22, 0.3 + f * 1.45, (0.3 + f * 1.45) * 0.2, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffd9a0';
+    ctx.lineWidth = 0.07;
+    ctx.stroke();
+    ctx.restore();
+  }
+  // Splash sparks: seeded ballistic loops off the strike point (this loop
+  // replaces the old static bobbing specks above the pool).
+  for (let i = 0; i < 10; i++) {
+    const L = (view.pulse * 1.35 + hash(i * 31 + 7)) % 1;
+    const t = L * 0.55;
+    const vx = (hash(i * 37) - 0.5) * 3.4, vy = 2.3 + hash(i * 41) * 2.1;
+    const sx = poolPt[0] + vx * t, sy = 5.25 + vy * t - 6.5 * t * t;
+    if (sy < 5.1) continue;
+    ctx.save();
+    ctx.globalAlpha = 1 - L;
+    circle(ctx, sx, sy, 0.085, i % 3 ? '#ffc65c' : '#ffe9bb');
+    ctx.restore();
   }
   // Cast ingots stacked beside the stand.
   poly(ctx, [[-10.6, 0], [-7.9, 0], [-8.2, 0.85], [-10.3, 0.85]], '#6a5a70');
