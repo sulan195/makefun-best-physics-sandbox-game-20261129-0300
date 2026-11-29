@@ -444,5 +444,35 @@ export function spawnPreset(game, name) {
     }
     return true;
   }
+  if (name === 'bridgeStarter') {
+    // A starter span from the left cliff: a rigid deck reaching mid-gorge,
+    // bolted to the left anchor block and resting on a fixed rock pinnacle
+    // (the gorge is a real pit — nothing stands on its floor, so the deck
+    // needs the pinnacle the way bridgeDeck needs both anchor blocks), and
+    // a rope slung from the right anchor to the deck's end. The build
+    // systems are on show
+    // from the first second — but the far half of the crossing is still the
+    // player's to build, so no star comes free.
+    const beam = addBody(w, { shape: 'box', x: -3.5, y: 4.15, w: 7, h: 0.3, material: 'steel', group: 'player' });
+    addBody(w, { shape: 'box', x: -1.5, y: 1, w: 2.2, h: 2, material: 'boulder', fixed: true, group: 'level' });
+    addBody(w, { shape: 'box', x: -1.5, y: 3, w: 1.4, h: 2, material: 'boulder', fixed: true, group: 'level' });
+    const anchors = w.bodies.filter((b) => b.group === 'anchor');
+    const aL = anchors.find((b) => b.x < 0);
+    const aR = anchors.find((b) => b.x > 0);
+    if (aL) addJoint(w, { kind: 'pin', a: aL.id, b: beam.id, ax: 0, ay: 0.5, bx: -3.5, by: -0.15, rest: 0, breakForce: 100000 });
+    if (aR) addJoint(w, { kind: 'rope', a: aR.id, b: beam.id, ax: -0.4, ay: -0.3, bx: 3.5, by: 0, rest: 7.4 });
+    return true;
+  }
+  if (name === 'padBalloons') {
+    // Two tethered balloons bobbing beside the launch pad: the lift system on
+    // show from the first second, roped to fixed bollards so they hand the
+    // player no altitude — scenery that breathes, not a head start.
+    for (const side of [-1, 1]) {
+      const post = addBody(w, { shape: 'box', x: side * 4.6, y: 0.4, w: 0.8, h: 0.8, material: 'steel', fixed: true, group: 'level' });
+      const bal = addBody(w, { shape: 'circle', x: side * 4.6, y: 4.4, r: 1.15, material: 'balloon', group: 'player' });
+      addJoint(w, { kind: 'rope', a: post.id, b: bal.id, ax: 0, ay: 0.4, bx: 0, by: 0, rest: 2.9 });
+    }
+    return true;
+  }
   return false;
 }

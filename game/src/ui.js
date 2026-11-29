@@ -303,7 +303,9 @@ export function updateHUD(game) {
   const goBtn = document.getElementById('btn-go');
   if (goBtn) goBtn.classList.toggle('active', !game.paused && (game.time || 0) > 0);
   const muteBtn = document.getElementById('btn-mute');
-  if (muteBtn) muteBtn.textContent = game.muted ? '🔇 Muted' : '🔊 Sound';
+  if (muteBtn) muteBtn.innerHTML = game.muted
+    ? '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg> Muted'
+    : '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9.5a4 4 0 010 5M18 7a7.5 7.5 0 010 10"/></svg> Sound';
   const stressBtn = document.getElementById('btn-stress');
   if (stressBtn) stressBtn.classList.toggle('active', !!game.stressView);
   const bpBtn = document.getElementById('btn-blueprint');

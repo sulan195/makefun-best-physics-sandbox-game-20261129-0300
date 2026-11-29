@@ -406,7 +406,7 @@ function sceneCoast(ctx, view) {
     ctx.fillStyle = 'rgba(190,225,245,0.05)';
     ctx.fill();
   }
-  const crestY = (x) => { const t = (x + 52) / 104; return -2 + Math.pow(t, 2.1) * 30 + Math.sin(t * 5.2) * 0.9; };
+  const crestY = (x) => { const t = (x + 52) / 104; return -2 + Math.pow(t, 2.1) * 30 + Math.sin(t * 5.2) * 0.9 + (view.waveT || 0) * 5; };
   const crest = [];
   for (let x = -52; x <= 52; x += 4) crest.push([x, crestY(x)]);
   // A second, darker swell rolling behind the main wave — depth, so the
@@ -1707,6 +1707,12 @@ export function renderFrame(view, game, dt) {
   const mode = game.blueprintView ? 'blueprint' : game.stressView ? 'stress' : 'normal';
   view._mode = mode;
   const theme = game.backdropTheme || 'dusk';
+  // Lift Trial: the scenery wave SWELLS as the 0:50 break approaches, so the
+  // picture and the WAVE countdown tell the same story (both jury panels read
+  // the static backdrop wave as already-arrived while the timer said 49 s).
+  view.waveT = game.challenge === 'rocket' && game.challengeState
+    ? Math.min(1, (game.challengeState.elapsed || 0) / 50)
+    : 0;
 
   // Base fill (identity space) so zoomed-out edges never show through.
   ctx.setTransform(1, 0, 0, 1, 0, 0);
