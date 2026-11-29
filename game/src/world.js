@@ -131,6 +131,7 @@ export function resetWorld(game) {
   game._derbyDropTimer = 0;
   game._derbyDebrisScore = 0;
   game._catapultScored = false;
+  game._catapultDrive = 0;
   game._bridgeBroken = 0;
   game._bellHomeX = undefined;
   game._bellHomeY = undefined;

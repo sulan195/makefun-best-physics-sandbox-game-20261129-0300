@@ -3,12 +3,12 @@
 import { addBody } from './physics.js';
 
 export const CHALLENGES = [
-  { id: 'bridge', name: 'Bridge Challenge', goal: 'Span the 14-unit gap, then drive the truck across. 3 stars if nothing breaks.', howto: 'How: click a part (Beam/Girder), then click across the gap to place it. Weld a truss, then ▶ Drive the Truck.' },
+  { id: 'bridge', name: 'Bridge Challenge', goal: 'Span the 14-unit gap, then drive the truck across. 3 stars if nothing breaks.', howto: 'How: click Beam/Girder, then click across the gap to place it. Drag between parts to weld a truss, then ▶ Drive the Truck.' },
   { id: 'tower', name: 'Tower Challenge', goal: 'Build a player tower whose top stays above height 12 for 10 seconds.', howto: 'How: stack Beams & Plates upward — wide base, cross-braces. Keep the top above the HEIGHT 12 line for 10 s.' },
   { id: 'domino', name: 'Domino Run', goal: 'Tip the lever: chain all 12 dominoes, blow the TNT, ring the bell.', howto: 'How: press ▶ Tip the Lever and watch the chain — or drop a Ball on the first domino yourself.' },
   { id: 'catapult', name: 'Catapult Range', goal: 'Launch the boulder and smash the glass targets. Further = more points.', howto: 'How: the catapult is pre-built on the left — press 🎯 FIRE. Rebuild the arm longer/heavier for more range.' },
-  { id: 'derby', name: 'Destruction Derby', goal: 'Twelve balls drop into the arena. Score debris for 20 seconds.', howto: 'How: build a crate fort inside the arena first, then ▶ Start the Derby. Debris from YOUR fort scores.' },
-  { id: 'rocket', name: 'Rocket Run', goal: 'Press GO to light the thruster. Fly past altitude 18 for a star — 34 takes all three.', howto: 'How: press 🚀 LAUNCH. Weld Balloons or extra Tanks to the rocket before launch to fly higher.' },
+  { id: 'derby', name: 'Destruction Derby', goal: 'Twelve balls drop into the arena. Score debris for 20 seconds.', howto: 'How: build a crate fort inside the arena first, then ▶ Start the Derby. Debris from YOUR fort scores during the 20-second round.' },
+  { id: 'rocket', name: 'Rocket Run', goal: 'Press LAUNCH to light the thruster. Fly past altitude 18 for a star — 34 takes all three.', howto: 'How: press 🚀 LAUNCH. Weld Balloons or extra Tanks to the rocket before launch to fly higher.' },
   { id: 'free', name: 'Free Play', goal: 'Build anything, break everything. Score comes from debris.', howto: 'How: pick a part, click to place it. Drag between two parts to weld a joint. W = wrecking ball, B = bomb.' },
 ];
 
