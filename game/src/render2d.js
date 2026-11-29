@@ -234,6 +234,14 @@ function sceneCoast(ctx, view) {
   glow(ctx, -31, 18, 7, 'rgba(190,230,255,1)', 0.5);
   circle(ctx, -31, 18, 2.4, '#e8f6ff');
   circle(ctx, -31.8, 18.7, 0.5, 'rgba(160,200,225,0.6)');
+  // Moonlight path down the water + faint drifting cloud bands.
+  glow(ctx, -27, 6, 11, 'rgba(190,230,255,0.55)', 0.13);
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.ellipse(-22 + i * 20 + Math.sin(view.pulse * 0.16 + i * 2.1) * 1.4, 21 - i * 3, 8.5, 1.1, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(190,225,245,0.05)';
+    ctx.fill();
+  }
   const crestY = (x) => { const t = (x + 52) / 104; return -2 + Math.pow(t, 2.1) * 30 + Math.sin(t * 5.2) * 0.9; };
   const crest = [];
   for (let x = -52; x <= 52; x += 4) crest.push([x, crestY(x)]);
@@ -325,6 +333,11 @@ function sceneFoundry(ctx, view) {
   // Crane hook hanging right.
   line(ctx, [[19.5, 23.4], [19.5, 14.5]], '#0d0714', 0.3);
   poly(ctx, [[18.9, 14.5], [20.1, 14.5], [19.9, 13.2], [19.1, 13.2]], '#0d0714');
+  // A hanging chain beside the hook + floor props (barrels, ingot stack).
+  for (let i = 0; i < 9; i++) circle(ctx, 13.5 + Math.sin(i * 0.9) * 0.12, 22.6 - i * 0.55, 0.16, 'rgba(13,7,20,0.9)');
+  ctx.fillStyle = '#0d0714';
+  for (const [bx, bh] of [[-27, 2.6], [-25.2, 2.6], [-26.1, 5.0]]) ctx.fillRect(bx, 0, 1.7, bh);
+  for (let i = 0; i < 3; i++) poly(ctx, [[24.5 + i * 0.4, i * 0.75], [29 - i * 0.4, i * 0.75], [28.4 - i * 0.4, i * 0.75 + 0.7], [25.1 + i * 0.4, i * 0.75 + 0.7]], '#0d0714');
   // Hero: the Forge Pour — a crane-hung CRUCIBLE POT, visibly tilted, pouring
   // a molten stream into an open casting mould. Every shape is drawn to read
   // as the object it is: pot with rim and molten surface, chains converging
@@ -433,6 +446,17 @@ function sceneHighway(ctx, view) {
   }
   circle(ctx, -15, 17.5, 2.7, '#e8f6ff');
   glow(ctx, -15, 17.5, 7, 'rgba(190,230,255,0.8)', 0.35);
+  // Far ridge in a lighter value — atmospheric depth behind the main range.
+  poly(ctx, [[-52, 4], [-40, 10], [-31, 6.5], [-22, 11.5], [-12, 5.5], [0, 9.5], [10, 5], [22, 10.5], [33, 6], [43, 9.5], [52, 5], [52, -3], [-52, -3]], '#143047');
+  // Flat-topped mesas in the middle distance — the band the pack fills
+  // with layered rock instead of leaving as empty sky and void.
+  poly(ctx, [[-52, 4.6], [-39, 4.6], [-37.8, 1.0], [-50, 1.0]], '#10293d');
+  poly(ctx, [[39, 4.6], [52, 4.6], [50, 1.0], [40.2, 1.0]], '#10293d');
+  poly(ctx, [[-21, 3.6], [-12.5, 3.6], [-11.8, 0.6], [-20, 0.6]], '#0d2436');
+  poly(ctx, [[12.5, 3.6], [21, 3.6], [20, 0.6], [11.8, 0.6]], '#0d2436');
+  for (const [mx, my] of [[-45, 3.4], [-45, 2.2], [45, 3.4], [45, 2.2], [-16.5, 2.6], [16.5, 2.6]]) {
+    line(ctx, [[mx - 4.5, my], [mx + 4.5, my]], 'rgba(160,210,240,0.08)', 0.13);
+  }
   ctx.save();
   ctx.globalAlpha = 0.85;
   poly(ctx, [[-52, 5], [-38, 12.5], [-30, 8], [-20, 13.5], [-10, 6.5], [2, 11], [12, 6], [24, 12], [34, 7.5], [44, 11], [52, 6], [52, -3], [-52, -3]], '#0d2736');
@@ -466,45 +490,77 @@ function sceneHighway(ctx, view) {
   ctx.closePath();
   ctx.fillStyle = cg;
   ctx.fill();
+  // Rock strata across the chasm walls — the pack's signature texture.
+  // The trapezoid widens from ±7 at deck level to ±23 at the floor
+  // (slope 1.55 per unit of depth); the lines must span that full width.
+  for (const sy of [3.2, 1.8, 0.4, -1.2, -2.8, -4.4]) {
+    const hw2 = 7 + (4.35 - sy) * 1.55;
+    line(ctx, [[-hw2, sy], [hw2, sy]], 'rgba(150,210,240,0.07)', 0.16);
+  }
   poly(ctx, [[-2.0, 10.35], [1.4, 10.35], [1.15, 9.4], [-1.8, 9.4]], '#1d3a30');
-  glow(ctx, -0.3, 5.5, 8.5, 'rgba(140,220,255,1)', 0.32);
-  const wEdge = (side, ph) => {
+  // THE FALLS, rebuilt as layered streams. The old single filled polygon
+  // read as a glowing sheet (the user's verdict, 02:43) — so: a dark
+  // wet-rock backdrop, a mid-height ledge that breaks the drop in two,
+  // six separate ribbons of varying width/alpha with dark gaps between
+  // them, bright cores, flow streaks, and spray at both impact levels.
+  poly(ctx, [[-3.6, 10.45], [2.8, 10.45], [3.6, -0.6], [-4.4, -0.6]], '#081c2a');
+  glow(ctx, -0.3, 5.2, 8.5, 'rgba(140,220,255,1)', 0.22);
+  const ribbon = (cx, w0, yTop, yBot, alpha, ph) => {
     const pts = [];
-    for (let y = 10.3; y >= 0.1; y -= 0.8) pts.push([side + Math.sin(y * 1.25 + ph) * 0.15, y]);
-    return pts;
+    for (let y = yTop; y >= yBot; y -= 0.55) {
+      const wob = Math.sin(y * 1.15 + ph) * 0.19;
+      const wHalf = (w0 * (0.82 + 0.22 * Math.sin(y * 0.85 + ph * 2))) / 2;
+      pts.push([cx + wob - wHalf, y]);
+    }
+    for (let y = yBot; y <= yTop; y += 0.55) {
+      const wob = Math.sin(y * 1.15 + ph) * 0.19;
+      const wHalf = (w0 * (0.82 + 0.22 * Math.sin(y * 0.85 + ph * 2))) / 2;
+      pts.push([cx + wob + wHalf, y]);
+    }
+    poly(ctx, pts, `rgba(208,242,255,${alpha})`);
   };
-  const left = wEdge(-1.75, 0), right = wEdge(1.15, 2.1);
-  const wg = ctx.createLinearGradient(0, 10.3, 0, 0);
-  wg.addColorStop(0, '#eafcff');
-  wg.addColorStop(1, '#9fdcf7');
-  ctx.beginPath();
-  left.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
-  ctx.closePath();
-  ctx.fillStyle = wg;
-  ctx.fill();
+  ribbon(-1.55, 0.95, 10.35, 5.5, 0.55, 0.7);
+  ribbon(-0.25, 1.35, 10.35, 5.5, 0.8, 2.3);
+  ribbon(1.05, 0.7, 10.35, 5.5, 0.45, 4.1);
+  ribbon(-0.25, 0.5, 10.35, 5.5, 0.85, 2.3);
+  // The ledge: a wet rock shelf the upper falls land on.
+  poly(ctx, [[-3.1, 5.5], [2.3, 5.5], [2.7, 4.9], [-3.4, 4.9]], '#0e2c3d');
+  line(ctx, [[-3.1, 5.5], [2.3, 5.5]], 'rgba(200,238,255,0.5)', 0.13);
+  // Lower tier: the water leaves the ledge lip as three new streams.
+  ribbon(-1.2, 0.85, 5.35, 0.2, 0.6, 1.4);
+  ribbon(0.05, 1.15, 5.35, 0.2, 0.8, 3.2);
+  ribbon(1.15, 0.55, 5.35, 0.2, 0.45, 5.0);
+  ribbon(0.05, 0.42, 5.35, 0.2, 0.85, 3.2);
   ctx.save();
   ctx.setLineDash([1.7, 2.3]);
   ctx.lineDashOffset = -view.pulse * 7;
-  for (const sx of [-1.15, -0.3, 0.45, 0.85]) {
+  for (const [sx, yT, yB] of [[-0.45, 10.0, 5.8], [0.0, 10.0, 5.8], [-0.15, 5.1, 0.5], [0.3, 5.1, 0.5]]) {
     const pts = [];
-    for (let y = 10.0; y >= 0.4; y -= 0.8) pts.push([sx + Math.sin(y * 1.25 + sx) * 0.13, y]);
-    line(ctx, pts, 'rgba(255,255,255,0.65)', 0.17);
+    for (let y = yT; y >= yB; y -= 0.8) pts.push([sx + Math.sin(y * 1.25 + sx) * 0.1, y]);
+    line(ctx, pts, 'rgba(255,255,255,0.7)', 0.15);
   }
   ctx.restore();
-  glow(ctx, -0.3, 0.7, 4.0, 'rgba(190,235,255,0.85)', 0.45);
-  for (let i = 0; i < 8; i++) {
-    const fx = -0.3 + (hash(i * 7) - 0.5) * 2.7;
-    const fy = 0.25 + hash(i * 11) * 0.75 + Math.sin(view.pulse * 2.4 + i * 1.9) * 0.12;
-    circle(ctx, fx, fy, 0.3 + hash(i * 3) * 0.34, 'rgba(255,255,255,0.9)');
+  // Spray + mist at both impact levels.
+  for (const [baseY, spread, n, rMax] of [[5.45, 3.4, 11, 0.15], [0.3, 2.7, 12, 0.18]]) {
+    for (let i = 0; i < n; i++) {
+      const fx = -0.3 + (hash(i * 7 + baseY) - 0.5) * spread;
+      const fy = baseY + hash(i * 11 + baseY) * 0.45 + Math.sin(view.pulse * 2.4 + i * 1.9) * 0.08;
+      circle(ctx, fx, fy, 0.08 + hash(i * 3) * rMax, 'rgba(255,255,255,0.8)');
+    }
+    ctx.beginPath();
+    ctx.ellipse(-0.3, baseY + 0.15, spread * 0.62, 0.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(220,245,255,0.13)';
+    ctx.fill();
   }
-  for (let i = 0; i < 3; i++) {
-    const my = 1.1 + ((view.pulse * 0.55 + i * 1.3) % 2.4);
-    circle(ctx, -0.3 + Math.sin(view.pulse * 0.8 + i * 2.4) * 0.7, my, 0.85 + i * 0.3, `rgba(255,255,255,${0.20 - (my - 1.1) * 0.06})`);
-  }
+  glow(ctx, -0.3, 0.7, 4.0, 'rgba(190,235,255,0.85)', 0.4);
+  // The pool: a soft body with a bright heart and expanding ripple rings.
   ctx.beginPath();
   ctx.ellipse(-0.4, -0.5, 3.6, 0.85, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(160,228,255,0.95)';
+  ctx.fillStyle = 'rgba(150,220,250,0.55)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(-0.4, -0.45, 2.2, 0.55, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(190,238,255,0.85)';
   ctx.fill();
   for (let i = 0; i < 2; i++) {
     const rr = 1 + ((view.pulse * 0.7 + i * 0.9) % 1.8);
@@ -514,6 +570,11 @@ function sceneHighway(ctx, view) {
     ctx.lineWidth = 0.09;
     ctx.stroke();
   }
+  // Mist band hanging in the gorge below deck level.
+  ctx.beginPath();
+  ctx.ellipse(-0.3, 3.1, 7.6, 0.65, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(200,235,255,0.055)';
+  ctx.fill();
   for (const s of [-1, 1]) {
     const x0 = s * 7, x1 = s * 4.4;
     poly(ctx, [[x0, 4.35], [x1, 3.4], [s * 5.1, 0.5], [s * 4.2, -3.2], [x0, -3.2]], '#2a2016');
@@ -938,6 +999,27 @@ function drawBody(view, body) {
     return;
   }
 
+  // Girders are TRUSSES, not slabs: two chords, a diagonal web, end
+  // bolts — the pack's structures read engineered because their long
+  // members are drawn as frameworks, not rectangles.
+  if (!bp && (body.userData?.part === 'girder' || (body.material === 'steel' && body.group === 'player' && body.w >= 3.4 && body.h <= 0.7))) {
+    const gys = corners.map((c) => c[1]);
+    poly(ctx, corners, bodyGrad(ctx, Math.max(...gys), Math.min(...gys), '#5a6c80'), st.edge);
+    const hw = body.w / 2, hh = body.h / 2;
+    line(ctx, [localPt(body, -hw, hh * 0.55), localPt(body, hw, hh * 0.55)], 'rgba(230,240,250,0.5)', 0.07);
+    line(ctx, [localPt(body, -hw, -hh * 0.55), localPt(body, hw, -hh * 0.55)], 'rgba(10,14,20,0.55)', 0.07);
+    const segs = Math.max(4, Math.round(body.w / 0.62));
+    for (let i = 0; i < segs; i++) {
+      const x0 = -hw + (i / segs) * body.w, x1 = -hw + ((i + 1) / segs) * body.w;
+      const top = i % 2 === 0;
+      line(ctx, [localPt(body, x0, top ? hh : -hh), localPt(body, x1, top ? -hh : hh)], 'rgba(215,230,245,0.4)', 0.06);
+    }
+    for (const ex of [-hw + 0.16, hw - 0.16]) {
+      const ep = localPt(body, ex, 0);
+      circle(ctx, ep[0], ep[1], 0.07, '#2c3644');
+    }
+    return;
+  }
   const ys = corners.map((c) => c[1]);
   const fill = bp ? st.fill : bodyGrad(ctx, Math.max(...ys), Math.min(...ys), st.fill);
   poly(ctx, corners, fill, st.edge);
@@ -948,15 +1030,19 @@ function drawBody(view, body) {
   }
   if (bp) return;
   if (body.group === 'level') {
-    // Ground slabs sit IN the dark stages: wash them down so they read as
-    // decks of the scene, not bright roads laid over it.
-    if (body.y + body.h / 2 <= 0.25) poly(ctx, corners, 'rgba(5,9,16,0.42)');
+    // Level slabs sit IN the dark stages: wash them down (ground slabs
+    // deeper, elevated decks lighter) so they read as built decks of the
+    // scene, not bright roads laid over it.
+    poly(ctx, corners, body.y + body.h / 2 <= 0.25 ? 'rgba(5,9,16,0.42)' : 'rgba(5,9,16,0.26)');
     // Architecture dressing: a lit top edge, a shaded base and panel seams
     // on long slabs, so big level blocks read as built structures rather
     // than single flat colour fields.
     poly(ctx, rectAt(body, 0, body.h * 0.43, body.w, body.h * 0.14), 'rgba(255,255,255,0.13)');
     poly(ctx, rectAt(body, 0, -body.h * 0.43, body.w, body.h * 0.14), 'rgba(0,0,0,0.16)');
     if (body.w > 7) {
+      for (const fy of [-0.18, 0.18]) {
+        line(ctx, [localPt(body, -body.w / 2, body.h * fy), localPt(body, body.w / 2, body.h * fy)], 'rgba(0,0,0,0.12)', 0.06);
+      }
       for (let sx = -body.w / 2 + 5.5; sx < body.w / 2 - 1; sx += 5.5) {
         line(ctx, [localPt(body, sx, -body.h / 2), localPt(body, sx, body.h / 2)], 'rgba(0,0,0,0.13)', 0.07);
       }

@@ -7,11 +7,47 @@ import { addBody } from './physics.js';
 // Catapult and Derby were cut on the user's order (30 Nov) — breadth was
 // diluting every scene; their world presets stay dormant in world.js.
 export const CHALLENGES = [
-  { id: 'bridge', name: 'Span Trial', goal: 'Get the truck across the gorge. The span is 14 units — and three stars ride on nothing breaking.', howto: 'Click a Beam or Girder, then click across the gap to place it. Drag between parts to weld a truss. The truck drives when you say so.' },
-  { id: 'rocket', name: 'Lift Trial', goal: 'Get the rocket past altitude 18 — 34 takes all three stars.', howto: 'The bare rocket falls short. Weld Balloons onto the stack before launch to climb higher.' },
-  { id: 'tower', name: 'Topple Trial', goal: 'Raise a tower whose top holds above the HEIGHT 12 line for 10 seconds — then survive the ball.', howto: 'Stack Beams and Plates upward: wide base, cross-braces. When the tower stands, drop the wrecking ball and see what holds.' },
-  { id: 'free', name: 'Open Yard', goal: 'Build anything. Break everything. Score comes from debris.', howto: 'Pick a part, click to place it. Drag between two parts to weld a joint. W drops the wrecking ball, B drops a bomb.' },
+  { id: 'bridge', name: 'Span Trial', goal: 'Get the truck across the gorge. Every star has a rule — the GOALS list below tracks them live while you play.', obstacle: 'Gust front: headwind blasts sweep the gorge while the truck rolls.', howto: 'Click a Beam or Girder, then click across the gap to place it. Drag between parts to weld a truss. The truck drives when you say so.', stars: ['Truck reaches the far deck', 'Cross with at most 2 breaks', 'Clean crossing — nothing breaks'] },
+  { id: 'rocket', name: 'Lift Trial', goal: 'Beat the wave, then beat the sky. Every star has a rule — the GOALS list below tracks them live while you play.', obstacle: 'The wave breaks at 0:50 — anything still on the pad gets smashed.', howto: 'The bare rocket falls short. Weld Balloons onto the stack before launch to climb higher — and launch before the wave arrives.', stars: ['Peak altitude 18 m', 'Peak altitude 26 m', 'Peak 34 m — lifting off before the wave breaks'] },
+  { id: 'tower', name: 'Topple Trial', goal: 'Stand tall, then survive. Every star has a rule — the GOALS list below tracks them live while you play.', obstacle: 'The wrecking ball, dropped on your tower once it stands.', howto: 'Stack Beams and Plates upward: wide base, cross-braces. Hold the top above the HEIGHT 12 line for 10 s, then drop the wrecking ball and see what holds.', stars: ['Top holds above 12 m for 10 s', 'Survive the ball — still standing at 5 m', 'Survive the ball — still standing at 9 m'] },
+  { id: 'free', name: 'Open Yard', goal: 'Build anything. Break everything. No stars in the yard — it is the practice ground; the trials are where stars live.', obstacle: '', howto: 'Pick a part, click to place it. Drag between two parts to weld a joint. W drops the wrecking ball, B drops a bomb.', stars: [] },
 ];
+
+// Live star conditions for the mission card: each star is a named,
+// checkable rule (the Tidewright pattern the user pointed at, 02:45) —
+// pending while it can still happen, met when earned, failed when lost.
+export function starStatus(game) {
+  const cs = game.challengeState;
+  const defs = (CHALLENGES.find((c) => c.id === game.challenge) || {}).stars || [];
+  if (!defs.length) return [];
+  const S = (met, failed) => (met ? 'met' : failed ? 'failed' : 'pending');
+  if (game.challenge === 'bridge') {
+    const breaks = cs?.finalBreaks ?? game._bridgeBroken ?? 0;
+    return [
+      { label: defs[0], state: S(!!cs?.crossed, !!cs?.done && !cs?.crossed) },
+      { label: defs[1], state: S(!!cs?.crossed && breaks <= 2, breaks > 2) },
+      { label: defs[2], state: S(!!cs?.crossed && breaks === 0, breaks > 0) },
+    ];
+  }
+  if (game.challenge === 'rocket') {
+    const peak = game._rocketPeak ?? 0;
+    const done = !!cs?.done;
+    return [
+      { label: defs[0], state: S(peak >= 18, done && peak < 18) },
+      { label: defs[1], state: S(peak >= 26, done && peak < 26) },
+      { label: defs[2], state: S(peak >= 34 && !!cs?.beatWave, (!!cs?.waveBroken && cs?.beatWave !== true) || (done && !(peak >= 34 && cs?.beatWave))) },
+    ];
+  }
+  if (game.challenge === 'tower') {
+    const top = cs?.finalTop ?? game._towerTop ?? 0;
+    return [
+      { label: defs[0], state: S(!!cs?.held, false) },
+      { label: defs[1], state: S(!!cs?.done && top >= 5, !!cs?.done && top < 5) },
+      { label: defs[2], state: S(!!cs?.done && top >= 9, !!cs?.done && top < 9) },
+    ];
+  }
+  return defs.map((label) => ({ label, state: 'pending' }));
+}
 
 export const FEATS = [
   { id: 'firstCollapse', name: 'First Collapse', desc: 'Break 10 parts in one collapse' },
@@ -84,9 +120,26 @@ export function updateChallenge(game, dt) {
   world._eventsSeen = world.events.length;
 
   if (game.challenge === 'bridge') {
+    // The gust front (the trial's obstacle): while the truck rolls,
+    // headwind blasts sweep the gorge in pulses and load the span.
+    if (cs.started && !cs.done) {
+      const gust = Math.pow(Math.max(0, Math.sin(cs.elapsed * 0.5)), 3) * -2.6;
+      game.world.wind = (game.wind ?? 0) + gust;
+      if (gust < -2.3 && !cs.gustWarned) {
+        cs.gustWarned = true;
+        const ch = game.truck && world.bodies.find((b) => b.id === game.truck.chassisId);
+        addScore(game, 0, ch ? ch.x : 0, 11, 'GUST FRONT!');
+      }
+      if (gust > -0.5) cs.gustWarned = false;
+    } else if (cs.gustWarned !== undefined) {
+      game.world.wind = game.wind ?? 0;
+      cs.gustWarned = undefined;
+    }
     if (cs.started && !cs.done && game.truck) {
       const chassis = world.bodies.find((b) => b.id === game.truck.chassisId);
       if (chassis && chassis.x > 7) {
+        cs.crossed = true;
+        cs.finalBreaks = game._bridgeBroken;
         const stars = game._bridgeBroken === 0 ? 3 : game._bridgeBroken <= 2 ? 2 : 1;
         finishChallenge(game, stars);
       }
@@ -105,13 +158,30 @@ export function updateChallenge(game, dt) {
       if (h > top) top = h;
     }
     game._towerTop = top;
-    if (top > 12) {
-      game._towerHold += dt;
-      if (game._towerHold >= 10 && !cs.done) {
-        finishChallenge(game, top >= 20 ? 3 : top >= 16 ? 2 : 1);
+    if (!cs.held) {
+      if (top > 12) {
+        game._towerHold += dt;
+        if (game._towerHold >= 10) {
+          cs.held = true;
+          addScore(game, 0, 0, 16, 'IT STANDS! NOW DROP THE BALL');
+        }
+      } else if (top < 8) {
+        game._towerHold = 0;
       }
-    } else if (top < 8) {
-      game._towerHold = 0;
+    } else if (!cs.done) {
+      // The ball phase is part of the score now (the goal always promised
+      // "then survive the ball" — the old eval paid the stars before it).
+      const ball = world.bodies.find((b) => b.group === 'wrecker');
+      if (ball && cs.ballAt === undefined) cs.ballAt = cs.elapsed;
+      if (cs.ballAt !== undefined) {
+        if (cs.elapsed - cs.ballAt >= 6) {
+          cs.finalTop = top;
+          finishChallenge(game, 1 + (top >= 5 ? 1 : 0) + (top >= 9 ? 1 : 0));
+        }
+      } else {
+        cs.holdWait = (cs.holdWait ?? 0) + dt;
+        if (cs.holdWait >= 25) { cs.finalTop = top; finishChallenge(game, 1); }
+      }
     }
     return;
   }
@@ -215,6 +285,16 @@ export function updateChallenge(game, dt) {
 
   if (game.challenge === 'rocket') {
     const core = game.rocket && world.bodies.find((b) => b.id === game.rocket.coreId);
+    // The wave (the trial's obstacle): at 0:50 it breaks over the pad and
+    // knocks anything still standing there. An airborne rocket escapes it.
+    if (!cs.waveBroken && cs.elapsed >= 50) {
+      cs.waveBroken = true;
+      for (const b of world.bodies) {
+        if (b.dead || b.fixed) continue;
+        if (b.y < 3.5 && Math.abs(b.x) < 9) { b.asleep = false; b.sleepSteps = 0; b.vx += 5.5 + (b.id % 5) * 0.4; b.vy += 2.5; }
+      }
+      addScore(game, 0, 0, 6, 'THE WAVE BREAKS!');
+    }
     // A wrecked core (a lopsided build can tear the stack apart) ends the
     // attempt — without this guard the challenge soft-locked forever,
     // because every resolution path below requires a living core. Dead
@@ -225,6 +305,7 @@ export function updateChallenge(game, dt) {
       // GO lights the thruster for one 2.4 s burn.
       core.userData.thruster.until = world.time + 2.4;
       game._rocketLaunched = true;
+      cs.beatWave = !cs.waveBroken;
     }
     if (core && !core.dead) {
       game._rocketPeak = Math.max(game._rocketPeak ?? 0, core.y);
@@ -234,7 +315,7 @@ export function updateChallenge(game, dt) {
       if (!cs.done && (settled || timedOut)) {
         if (peak >= 18) {
           addScore(game, Math.round(peak) * 10, core.x, core.y + 3, `PEAK ALTITUDE ${Math.round(peak)}`);
-          finishChallenge(game, peak >= 34 ? 3 : peak >= 26 ? 2 : 1);
+          finishChallenge(game, 1 + (peak >= 26 ? 1 : 0) + (peak >= 34 && cs.beatWave ? 1 : 0));
         } else {
           cs.done = true; // never really left the pad — rebuild and retry
         }

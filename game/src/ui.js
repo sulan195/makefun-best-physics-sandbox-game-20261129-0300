@@ -1,6 +1,6 @@
 // Tumbleforge — HUD, toolbar, challenge panel, score popups and toasts (DOM only, no physics).
 
-import { CHALLENGES, FEATS } from './modes.js';
+import { CHALLENGES, FEATS, starStatus } from './modes.js';
 import { PARTS } from './world.js';
 
 const PART_LABELS = {
@@ -228,6 +228,8 @@ export function refreshChallengePanel(game) {  document.querySelectorAll('#chal-
     if (tagEl) tagEl.textContent = c ? (MODE_PLACES[c.id] || '') : '';
     const howEl = document.getElementById('chal-howto');
     if (howEl) howEl.textContent = c ? (c.howto || '') : '';
+    const obEl = document.getElementById('chal-obstacle');
+    if (obEl) obEl.textContent = c && c.obstacle ? `⚠ ${c.obstacle}` : '';
   }
   const actions = document.getElementById('chal-actions');
   if (actions) {
@@ -338,9 +340,18 @@ export function updateHUD(game) {
   } else if (game.challenge === 'rocket') {
     const core = game.rocket && w.bodies.find((b) => b.id === game.rocket.coreId);
     const alt = core && !core.dead ? Math.max(0, core.y) : 0;
-    prog = `ALT ${alt.toFixed(0)} · PEAK ${Math.max(game._rocketPeak ?? 0, alt).toFixed(0)} / 34`;
+    const wave = game.challengeState?.waveBroken ? 'WAVE BROKE' : `WAVE ${Math.max(0, Math.ceil(50 - (game.challengeState?.elapsed ?? 0)))}s`;
+    prog = `ALT ${alt.toFixed(0)} · PEAK ${Math.max(game._rocketPeak ?? 0, alt).toFixed(0)} / 34 · ${wave}`;
   }
   setText('chal-progress', prog);
+  // GOALS list: every star is a named rule with a live state (met/failed/
+  // pending) — the clarity the user demanded after the Tidewright card.
+  const goalsEl = document.getElementById('chal-goals');
+  if (goalsEl) {
+    const rows = starStatus(game);
+    const html = rows.map((r) => `<div class="goal-row ${r.state}"><span class="gstar">★</span><span class="glabel">${r.label}</span><span class="gstate">${r.state === 'met' ? '✓' : r.state === 'failed' ? '✕' : ''}</span></div>`).join('');
+    if (goalsEl._html !== html) { goalsEl._html = html; goalsEl.innerHTML = html; }
+  }
   syncResultBanner(game);
 }
 

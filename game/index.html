@@ -128,6 +128,17 @@
   #chal-progress { margin-top: 11px; padding-top: 9px; border-top: 1px solid var(--line2);
     font-size: 12px; font-weight: 800; letter-spacing: .04em; color: var(--amber2); font-variant-numeric: tabular-nums; line-height: 1.5; }
   #chal-progress:empty { display: none; }
+  #chal-obstacle { margin-top: 7px; font-size: 11px; line-height: 1.45; color: #ffb27a; }
+  #chal-obstacle:empty { display: none; }
+  #chal-goals { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+  #chal-goals:empty { display: none; }
+  .goal-row { display: flex; gap: 7px; align-items: baseline; font-size: 11.5px; color: #8fa8b3; }
+  .goal-row .gstar { color: #546a76; }
+  .goal-row .gstate { margin-left: auto; font-weight: 700; }
+  .goal-row.met { color: #ffe9b0; }
+  .goal-row.met .gstar { color: #ffcf5e; }
+  .goal-row.failed { color: #71828a; text-decoration: line-through; }
+  .goal-row.failed .gstar { color: #e0564b; text-decoration: none; }
   .card-label { display: block; margin-top: 13px; font-size: 8.5px; font-weight: 800; letter-spacing: .18em;
     color: var(--dim); text-transform: uppercase; }
   .card-label select { margin-top: 5px; width: 100%; background: var(--panel2); color: var(--ink);
@@ -298,7 +309,9 @@
       <div id="chal-kicker">Trial 01 · Through the Gap</div>
       <div id="chal-name">Span Trial</div>
       <div id="chal-goal">Get the truck across the gorge.</div>
+      <div id="chal-obstacle"></div>
       <div id="chal-actions"></div>
+      <div id="chal-goals"></div>
       <div class="card-stats">
         <span class="cs"><i>Score</i><b id="hud-score">0</b></span>
         <span class="cs"><i>Best</i><b id="hud-best">0</b></span>

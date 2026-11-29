@@ -78,6 +78,7 @@ export function createApp(opts = {}) {
       const dims = part === 'beam' ? [4, 0.6] : part === 'plate' ? [3, 0.3] : [5, 0.5];
       const mat = part === 'girder' ? 'steel' : game.selectedMaterial;
       placed = addBody(w, { shape: 'box', x: sx, y: sy, w: dims[0], h: dims[1], angle, material: mat, group: 'player' });
+      if (placed) placed.userData = { part };
     } else if (part === 'wheel') {
       placed = addBody(w, { shape: 'circle', x: sx, y: sy, r: 1.1, material: 'rubber', motor: { power: 10 }, group: 'player' });
     } else if (part === 'ball') {
