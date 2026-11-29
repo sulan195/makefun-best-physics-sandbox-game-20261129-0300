@@ -1597,18 +1597,28 @@ export function renderFrame(view, game, dt) {
       if (b.dead || b.fixed) continue;
       const bot = b.y - b.h / 2;
       let sup = bot > -0.4 && bot < 7 ? 0 : -Infinity;
+      let supCx = b.x, supW = Math.max(b.w, b.h);
       for (const o of world.bodies) {
         if (o === b || o.dead || o.shape !== 'box') continue;
         const top = o.y + o.h / 2;
-        if (top <= bot + 0.3 && top > sup && Math.abs(o.x - b.x) < (o.w + b.w) / 2) sup = top;
+        if (top <= bot + 0.3 && top > sup && Math.abs(o.x - b.x) < (o.w + b.w) / 2) {
+          sup = top;
+          // The shadow lives on the OVERLAP with the support, not on the
+          // body's full width — full-width ellipses under scaffold beams
+          // floated out into empty air (AI Studio jury sim).
+          const l = Math.max(b.x - b.w / 2, o.x - o.w / 2);
+          const r = Math.min(b.x + b.w / 2, o.x + o.w / 2);
+          if (r > l) { supCx = (l + r) / 2; supW = r - l; }
+        }
       }
       if (sup === -Infinity) continue;
       const gap = bot - sup;
+      if (gap > 2.2) continue; // contact shadows are for contact, not altitude
       ctx.save();
-      ctx.globalAlpha = 0.34 * Math.max(0, 1 - gap / 7);
+      ctx.globalAlpha = 0.34 * Math.max(0, 1 - gap / 2.2);
       ctx.fillStyle = '#000';
       ctx.beginPath();
-      ctx.ellipse(b.x, sup + 0.06, Math.max(b.w, b.h) * 0.55, 0.22, 0, 0, Math.PI * 2);
+      ctx.ellipse(supCx, sup + 0.06, Math.max(0.3, supW * 0.55), 0.22, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

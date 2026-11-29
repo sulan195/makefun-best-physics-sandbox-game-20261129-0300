@@ -213,7 +213,9 @@ export function refreshChallengePanel(game) {  document.querySelectorAll('#chal-
     const id = btn.dataset.chal;
     const stars = (game.stars && game.stars[id]) || 0;
     const starEl = btn.querySelector('.stars');
-    if (starEl) starEl.textContent = '★'.repeat(stars) + '☆'.repeat(Math.max(0, 3 - stars));
+    // Open Yard has no stars by design — showing a star row on its tab
+    // contradicts its own mission card ("No stars in the yard").
+    if (starEl) starEl.textContent = id === 'free' ? '' : '★'.repeat(stars) + '☆'.repeat(Math.max(0, 3 - stars));
     btn.classList.toggle('active', game.challenge === id);
   });
   const goal = document.getElementById('chal-goal');
