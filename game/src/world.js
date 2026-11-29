@@ -308,6 +308,25 @@ export function spawnPreset(game, name) {
     addBody(w, { shape: 'circle', x: -4.5, y: 1.2, r: 1.1, material: 'rubber', motor: { power: 6 }, group: 'tower' });
     return true;
   }
+  if (name === 'starterTowerTrial') {
+    // Topple Trial variant of the starter tower: the same 3-storey pin-jointed
+    // frame, but the TNT cap becomes a plain wood crate (a survival objective
+    // should not open with explosives on its own roof) and the loose motor
+    // wheel becomes a base ballast block between the posts. Same footprint,
+    // same 11 parts / 6 joints, same 11.2 m top — just under the 12 m line.
+    const floors = [1.5, 4.9, 8.3];
+    for (let f = 0; f < 3; f++) {
+      const y = floors[f];
+      const postL = addBody(w, { shape: 'box', x: -2, y, w: 1, h: 3, material: 'wood', group: 'tower' });
+      const postR = addBody(w, { shape: 'box', x: 2, y, w: 1, h: 3, material: 'wood', group: 'tower' });
+      const plate = addBody(w, { shape: 'box', x: 0, y: y + 1.7, w: 5.4, h: 0.4, material: 'wood', group: 'tower' });
+      addJoint(w, { kind: 'pin', a: postL.id, b: plate.id, ax: 0, ay: 1.5, bx: -2, by: -0.2, rest: 0 });
+      addJoint(w, { kind: 'pin', a: postR.id, b: plate.id, ax: 0, ay: 1.5, bx: 2, by: -0.2, rest: 0 });
+    }
+    addBody(w, { shape: 'box', x: 0, y: 10.7, w: 1, h: 1, material: 'wood', group: 'tower' });
+    addBody(w, { shape: 'box', x: 0, y: 0.45, w: 2, h: 0.9, material: 'wood', group: 'tower' });
+    return true;
+  }
   if (name === 'wreckingBall') {
     // Geometry recalibrated (audit): the old pivot at (-14, 26) with a 10-rope
     // kept the ball's centre at y >= 16 — it swung OVER the ~11-tall tower and

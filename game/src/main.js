@@ -262,7 +262,8 @@ export function createApp(opts = {}) {
   // world silently wrecked E1/E10/E14 in the test suite.
   function spawnStarter(id) {
     game.undoStack = [];
-    if (id === 'free' || id === 'tower') spawnPreset(game, 'starterTower');
+    if (id === 'tower') spawnPreset(game, 'starterTowerTrial');
+    else if (id === 'free') spawnPreset(game, 'starterTower');
     else if (id === 'bridge') spawnPreset(game, 'bridgeStarter');
     else if (id === 'rocket') spawnPreset(game, 'padBalloons');
   }
@@ -369,7 +370,7 @@ export function createApp(opts = {}) {
     const w = game.world;
     let bigBreak = false;
     for (const ev of w.events) {
-      if (ev.type === 'break') { audio.play('snap', { volume: 0.6 }); bigBreak = true; }
+      if (ev.type === 'break') { audio.play('snap', { volume: 0.6 }); bigBreak = true; game._maxJointStrain = 1; }
       else if (ev.type === 'explode') {
         audio.play('boom');
         bigBreak = true;
@@ -385,6 +386,7 @@ export function createApp(opts = {}) {
       else if (ev.type === 'score') addPopup(game, ev.x, ev.y, ev.label);
       else if (ev.type === 'snap') {
         audio.play('creak', { volume: 0.4 });
+        game._maxJointStrain = 1;
         if (w.time - (game._calloutAt ?? -9) > 0.8) {
           addPopup(game, ev.x, ev.y + 1.2, 'SNAP!');
           game._calloutAt = w.time;

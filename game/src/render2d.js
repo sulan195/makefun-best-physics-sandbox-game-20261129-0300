@@ -406,7 +406,11 @@ function sceneCoast(ctx, view) {
     ctx.fillStyle = 'rgba(190,225,245,0.05)';
     ctx.fill();
   }
-  const crestY = (x) => { const t = (x + 52) / 104; return -2 + Math.pow(t, 2.1) * 30 + Math.sin(t * 5.2) * 0.9 + (view.waveT || 0) * 5; };
+  // The swell IS the countdown: at waveT 0 the sea is a low sheet across the
+  // bottom of the frame; the wall only rears up as waveT -> 1, so the picture
+  // and the WAVE timer tell the same story at every second (jury panels,
+  // 30 Nov: the old fixed 30-unit face already spanned the frame at WAVE 49s).
+  const crestY = (x) => { const t = (x + 52) / 104; const wt = view.waveT || 0; return -2 + Math.pow(t, 2.1) * (3 + wt * 27) + Math.sin(t * 5.2) * 0.9 + wt * 2; };
   const crest = [];
   for (let x = -52; x <= 52; x += 4) crest.push([x, crestY(x)]);
   // A second, darker swell rolling behind the main wave — depth, so the
@@ -1482,7 +1486,7 @@ function drawBody(view, body) {
 function drawJoints(view, game) {
   const { ctx } = view;
   const mode = view._mode;
-  game._maxJointStrain = 0;
+  let frameMax = 0;
   const byId = new Map();
   for (const b of game.world.bodies) if (!b.dead) byId.set(b.id, b);
   for (const j of game.world.joints) {
@@ -1508,7 +1512,7 @@ function drawJoints(view, game) {
       rest = len; view._rest.set(j.id, rest);
     }
     const strain = Math.min(9.99, rest > 1e-6 ? Math.abs(len - rest) / rest : 0);
-    if (strain > game._maxJointStrain) game._maxJointStrain = strain;
+    if (strain > frameMax) frameMax = Math.min(1, strain);
     let color = j.kind === 'rope' ? '#f5d79c' : j.kind === 'spring' ? '#62e8ff' : '#a8bdd4';
     if (mode === 'blueprint') color = '#bfe3ff';
     else if (mode === 'stress') color = lerpColor('#ffd76e', '#ff3b30', Math.min(1, strain * 2.6));
@@ -1543,6 +1547,15 @@ function drawJoints(view, game) {
       circle(ctx, bx, by, 0.14, color);
     }
   }
+  // The gauge reads a decaying peak, not the instantaneous sample: a positional
+  // solver keeps surviving joints near rest length even mid-impact, and snapped
+  // joints leave the sample entirely — an instantaneous gauge sat at 0% through
+  // a 7,019 J wrecking-ball hit (jury panels, 30 Nov). Strain peaks and the
+  // 100% bumps from snap/break events (see consumeEvents) fade over ~2 s.
+  const nowPeak = performance.now();
+  const dtPeak = Math.min(0.1, (nowPeak - (view._strainAt || nowPeak)) / 1000);
+  view._strainAt = nowPeak;
+  game._maxJointStrain = Math.max(frameMax, (game._maxJointStrain || 0) * Math.exp(-dtPeak / 0.9));
 }
 
 // ---- Zones -------------------------------------------------------------------
