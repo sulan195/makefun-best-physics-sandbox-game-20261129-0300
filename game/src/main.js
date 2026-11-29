@@ -132,8 +132,10 @@ export function createApp(opts = {}) {
       if (game.challengeState) game.challengeState.started = true;
       w.motorOn = true;
       if (game.challenge === 'catapult') {
-        const arm = w.bodies.find((b) => b.group === 'catapult' && b.shape === 'box');
-        if (arm) { arm.av = 14; }
+        // Rotor launch: the frame loop motor-drives the plank clockwise while
+        // _catapultDrive lasts and cuts the boulder's retaining pin at the
+        // release angle (see the catapultRig note in world.js).
+        game._catapultDrive = 1.4;
       }
       audio.play('whoosh');
     } else if (action === 'wrecking') {
@@ -316,6 +318,29 @@ export function createApp(opts = {}) {
       let acc = (frame._acc ?? 0) + dt * game.slowMo;
       let n = 0;
       while (acc >= STEP && n < 8) {
+        if (game._catapultDrive > 0) {
+          game._catapultDrive -= STEP;
+          const w = game.world;
+          const arm = w.bodies.find((b) => b.group === 'catapult' && b.shape === 'box' && b.w > 5);
+          if (arm) {
+            arm.av = Math.max(arm.av - 26 * STEP, -1.8);
+            // Release: at plank angle 1.95 the cup's tangent points ~11 deg
+            // above horizontal. Cut the retaining pin and give the boulder
+            // the torsion impulse along that tangent (tuned in headless sim
+            // to land inside the target range).
+            if (arm.angle <= 1.95) {
+              const boulder = w.bodies.find((b) => b.group === 'catapult' && b.shape === 'circle');
+              const ji = w.joints.findIndex((j) => boulder && (j.a === boulder.id || j.b === boulder.id));
+              if (boulder && ji >= 0) {
+                w.joints.splice(ji, 1);
+                const dir = arm.angle - 1.76;
+                boulder.vx = 23 * Math.cos(dir);
+                boulder.vy = 23 * Math.sin(dir);
+                game._catapultDrive = 0;
+              }
+            }
+          }
+        }
         stepWorld(game.world, STEP);
         updateChallenge(game, STEP);
         // Consume events EVERY step: updateChallenge scores each 'break' event, so

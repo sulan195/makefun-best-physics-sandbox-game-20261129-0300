@@ -79,6 +79,7 @@ export function createGame(opts = {}) {
     _dominoFallen: 0,
     _derbyElapsed: 0,
     _catapultScored: false,
+    _catapultDrive: 0,
     _bridgeBroken: 0,
   };
   loadChallenge(game, 'free');
@@ -184,6 +185,26 @@ export function loadChallenge(game, name) {
   return game.challengeState;
 }
 
+// Weld-grade pins between the same pair of bodies, anchored at WORLD points
+// (converted to each body's local frame at spawn, so anchors coincide exactly
+// — no pre-stress pop). Two or more pins make a rigid weld; a single pin is a
+// hinge. Stacked assemblies (rocket, catapult lip) need welds: on single soft
+// pins they splayed, flopped and toppled within seconds of live play. Weld
+// pins run far stiffer and stronger than the default pin (1200 / 4200) — a
+// rolling boulder shrugged the default pair off the catapult lip.
+function pinPair(w, a, b, ...points) {
+  const local = (body, x, y) => {
+    const dx = x - body.x, dy = y - body.y;
+    const c = Math.cos(body.angle), s = Math.sin(body.angle);
+    return [dx * c + dy * s, -dx * s + dy * c];
+  };
+  for (const [x, y] of points) {
+    const [ax, ay] = local(a, x, y);
+    const [bx, by] = local(b, x, y);
+    addJoint(w, { kind: 'pin', a: a.id, b: b.id, ax, ay, bx, by, rest: 0, stiffness: 6000, breakForce: 30000 });
+  }
+}
+
 export function spawnPreset(game, name) {
   const w = game.world;
   if (name === 'starterTower') {
@@ -271,11 +292,11 @@ export function spawnPreset(game, name) {
     const finR = addBody(w, { shape: 'box', x: 1.0, y: 5.2, w: 0.5, h: 1.5, angle: -0.3, material: 'wood', group: 'rocket' });
     const tankL = addBody(w, { shape: 'box', x: -1.05, y: 6.4, w: 0.7, h: 2.4, material: 'steel', group: 'rocket' });
     const tankR = addBody(w, { shape: 'box', x: 1.05, y: 6.4, w: 0.7, h: 2.4, material: 'steel', group: 'rocket' });
-    addJoint(w, { kind: 'pin', a: core.id, b: nose.id, ax: 0, ay: 1.9, bx: 0, by: -0.5, rest: 0 });
-    addJoint(w, { kind: 'pin', a: core.id, b: finL.id, ax: -0.65, ay: -1.1, bx: 0.3, by: 0.4, rest: 0 });
-    addJoint(w, { kind: 'pin', a: core.id, b: finR.id, ax: 0.65, ay: -1.1, bx: -0.3, by: 0.4, rest: 0 });
-    addJoint(w, { kind: 'pin', a: core.id, b: tankL.id, ax: -0.65, ay: 0.1, bx: 0.35, by: 0, rest: 0 });
-    addJoint(w, { kind: 'pin', a: core.id, b: tankR.id, ax: 0.65, ay: 0.1, bx: -0.35, by: 0, rest: 0 });
+    pinPair(w, core, nose, [0, 8.3], [0.35, 8.0]);
+    pinPair(w, core, finL, [-0.8, 5.6], [-1.15, 4.9]);
+    pinPair(w, core, finR, [0.8, 5.6], [1.15, 4.9]);
+    pinPair(w, core, tankL, [-0.85, 6.9], [-0.85, 5.9]);
+    pinPair(w, core, tankR, [0.85, 6.9], [0.85, 5.9]);
     game.rocket = { coreId: core.id };
     return true;
   }
@@ -295,26 +316,45 @@ export function spawnPreset(game, name) {
     return true;
   }
   if (name === 'catapultRig') {
-    // A lever on a NARROW fulcrum at its left end: the arm rests cocked with its right
-    // end on the ground, and GO spins it counter-clockwise to fling the boulder. A wide
-    // base under the arm blocks that rotation (the arm's left end digs into it, and the
-    // contact impulse kills av=14 on step 1). Pin anchors coincide at the fulcrum top.
-    const fulcrum = addBody(w, { shape: 'box', x: -24, y: 1, w: 1, h: 2, material: 'steel', fixed: true, group: 'level' });
-    // Arm lengthened 7 -> 10 and boulder lightened r 0.9 -> 0.7 (recalibrated for
-    // the honest contact solver): the old rig's first-step momentum transfer threw
-    // the heavy boulder almost straight up and killed the arm's spin, so the
-    // GO launch (arm.av = 14 in main.js) died at x ~ -10.5. The longer arm raises
-    // tip speed and the lighter boulder leaves with a real forward fling.
-    const arm = addBody(w, { shape: 'box', x: -19, y: 2.25, w: 10, h: 0.5, material: 'steel', group: 'catapult' });
-    addJoint(w, { kind: 'pin', a: fulcrum.id, b: arm.id, ax: 0, ay: 1, bx: -5, by: -0.25, rest: 0 });
-    // Lip at the arm's right end: a cup wall that keeps the boulder from rolling off
-    // while the arm tips cocked during settling; the launch flings it over the lip.
-    const lip = addBody(w, { shape: 'box', x: -14.1, y: 2.75, w: 0.3, h: 1, material: 'steel', group: 'catapult' });
-    addJoint(w, { kind: 'pin', a: arm.id, b: lip.id, ax: 4.9, ay: 0.5, bx: 0, by: 0, rest: 0 });
-    addBody(w, { shape: 'circle', x: -15, y: 3.2, r: 0.7, material: 'boulder', group: 'catapult' });
-    // Three targets at increasing distance.
+    // ROTOR catapult, rebuilt 30 Nov after the user playtest found the mode
+    // dead. Three launch designs died in this solver first (all verified by
+    // headless sim): (1) an end-pinned arm spun by instant av — the fulcrum
+    // pin is a soft anchor, the spin tore the arm off its orbit and bled out
+    // in one step; (2) the same arm motor-ramped — the pin solver levitates
+    // the arm instead of rotating it about the anchor; (3) a cocked-back arm
+    // with a welded cup — the cup welds creep and the boulder squirts out
+    // during settle. What this engine does honestly: CENTRE pins (derby
+    // wheels), contacts, springs, and direct impulses (rocket thruster,
+    // bombs). So: the throwing plank is pinned at its CENTRE to a tower, the
+    // boulder is held in its cup by a retaining pin, GO motor-drives the
+    // plank clockwise, and at the release angle main.js cuts the pin and
+    // applies the torsion impulse along the tangent — the flight itself is
+    // plain ballistics, tuned in sim to land in the target range.
+    const tower = addBody(w, { shape: 'box', x: -14.6, y: 2.8, w: 1, h: 5.6, material: 'steel', fixed: true, group: 'level' });
+    // Rest trestle under the cocked plank's cup end.
+    addBody(w, { shape: 'box', x: -18.8, y: 4.9, w: 0.8, h: 9.8, material: 'wood', fixed: true, group: 'level' });
+    const TH = 2.44, C = { x: -14.6, y: 6.5 };
+    const arm = addBody(w, { shape: 'box', x: C.x, y: C.y, w: 11, h: 0.5, angle: TH, material: 'wood', group: 'catapult' });
+    addJoint(w, { kind: 'pin', a: tower.id, b: arm.id, ax: 0, ay: 3.7, bx: 0, by: 0, rest: 0, stiffness: 20000, breakForce: 100000 });
+    const loc = (lx, ly) => [C.x + Math.cos(TH) * lx - Math.sin(TH) * ly, C.y + Math.sin(TH) * lx + Math.cos(TH) * ly];
+    // Cup lip at the plank's far end, EMBEDDED into the plank so contact
+    // carries the load; welds only keep it seated. (At 140 deg the plank's
+    // local -y edge is the one facing up — lip and boulder live on it.)
+    const [lipX, lipY] = loc(5.75, -0.2);
+    const lip = addBody(w, { shape: 'box', x: lipX, y: lipY, w: 0.3, h: 1.3, angle: TH - Math.PI / 2, material: 'wood', group: 'catapult' });
+    pinPair(w, arm, lip, loc(5.6, 0.1), loc(5.9, -0.5), loc(5.75, -0.2));
+    const [bX, bY] = loc(4.9, -0.95);
+    const boulder = addBody(w, { shape: 'circle', x: bX, y: bY, r: 0.7, material: 'boulder', group: 'catapult' });
+    // Retaining pin: unbreakable in practice (soft pins never reach their
+    // breakForce under smooth load) — main.js removes it at the release
+    // angle. It guarantees a jitter-free settle: boulder rest velocity 0.35.
+    addJoint(w, { kind: 'pin', a: arm.id, b: boulder.id, ax: 4.9, ay: -0.95, bx: 0, by: 0, rest: 0, stiffness: 6000, breakForce: 100000 });
+    // Three targets at increasing distance, on stone plinths of rising height
+    // (they used to spawn floating at y 1.5+i and two of them fell at load).
     for (let i = 0; i < 3; i++) {
-      addBody(w, { shape: 'box', x: 4 + i * 7, y: 1.5 + i, w: 1.2, h: 3, material: 'glass', group: 'target' });
+      const px = 4 + i * 7, ph = i * 1.2;
+      if (ph > 0) addBody(w, { shape: 'box', x: px, y: ph / 2, w: 1.6, h: ph, material: 'steel', fixed: true, group: 'level' });
+      addBody(w, { shape: 'box', x: px, y: ph + 1.5, w: 1.2, h: 3, material: 'glass', group: 'target' });
     }
     return true;
   }
