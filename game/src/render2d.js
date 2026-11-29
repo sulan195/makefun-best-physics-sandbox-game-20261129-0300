@@ -184,6 +184,33 @@ function speckleRect(ctx, x, y, w, h, n, seed, dark, light, rMax = 0.16) {
   speckle(ctx, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], n, seed, dark, light, rMax);
 }
 
+// Low-poly rock facets: a jittered grid of quads clipped to the rock
+// polygon, each quad shaded a step lighter or darker. BIG tonal planes
+// are what read as rock at playing distance — fine speckle alone still
+// reads flat (user, 03:22: "tekstur batunya masih kurang, terlalu
+// flat"). Deterministic via hash, identical every frame.
+function facets(ctx, pts, seed, cols = 3, rows = 2) {
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const tones = ['rgba(255,244,214,0.11)', 'rgba(255,244,214,0.05)', 'rgba(8,16,24,0.11)', 'rgba(8,16,24,0.18)', 'rgba(8,16,24,0.05)', 'rgba(255,244,214,0.07)'];
+  ctx.save();
+  ctx.beginPath();
+  pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+  ctx.closePath();
+  ctx.clip();
+  const gx = (c, r) => minX + ((maxX - minX) * c) / cols + (c > 0 && c < cols ? (hash(seed + r * 13 + c * 7) - 0.5) * ((maxX - minX) / cols) * 0.7 : 0);
+  const gy = (c, r) => minY + ((maxY - minY) * r) / rows + (r > 0 && r < rows ? (hash(seed + c * 17 + r * 11) - 0.5) * ((maxY - minY) / rows) * 0.7 : 0);
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      const quad = [[gx(c, r), gy(c, r)], [gx(c + 1, r), gy(c + 1, r)], [gx(c + 1, r + 1), gy(c + 1, r + 1)], [gx(c, r + 1), gy(c, r + 1)]];
+      poly(ctx, quad, tones[Math.floor(hash(seed + c * 31 + r * 57) * tones.length)]);
+    }
+  }
+  ctx.restore();
+}
+
 // One jagged crack: a short deterministic lightning-walk polyline.
 function crack(ctx, x, y, len, seed, color, w = 0.11, dir = 1) {
   const pts = [[x, y]];
@@ -325,8 +352,9 @@ function sceneCoast(ctx, view) {
   ig.addColorStop(0, '#0b2c40');
   ig.addColorStop(1, '#03141f');
   poly(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], ig);
+  facets(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], 423, 3, 1);
   line(ctx, [[36, 2.6], [44, 3.4]], 'rgba(190,230,255,0.35)', 0.14);
-  speckle(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], 16, 414, 'rgba(0,0,0,0.32)', 'rgba(160,220,255,0.20)', 0.12);
+  speckle(ctx, [[30, 0], [36, 2.6], [44, 3.4], [52, 0]], 20, 414, 'rgba(0,0,0,0.36)', 'rgba(160,220,255,0.24)', 0.15);
   groundBand(ctx, 0, '#04141d', 'rgba(140,220,255,0.55)');
   // Sediment texture on the sea floor.
   speckleRect(ctx, -52, -2.6, 104, 2.6, 70, 515, 'rgba(0,0,0,0.35)', 'rgba(150,210,240,0.13)', 0.13);
@@ -543,11 +571,12 @@ function sceneHighway(ctx, view) {
     poly(ctx, pts, g);
     const mx = (pts[0][0] + pts[1][0]) / 2;
     poly(ctx, [[mx + 2.5, pts[0][1]], [pts[1][0], pts[1][1]], [pts[2][0], pts[2][1]], [mx + 1.0, pts[3][1]]], 'rgba(13,26,36,0.15)');
+    facets(ctx, pts, seed + 7);
     line(ctx, [[pts[0][0], pts[0][1]], [pts[1][0], pts[1][1]]], 'rgba(240,225,190,0.30)', 0.16);
     for (const sy of strataYs) {
       line(ctx, [[pts[0][0] + 1, sy], [pts[1][0] - 1, sy]], 'rgba(20,34,44,0.18)', 0.14);
     }
-    speckle(ctx, pts, 26, seed, 'rgba(12,22,30,0.20)', 'rgba(238,228,200,0.13)');
+    speckle(ctx, pts, 34, seed, 'rgba(12,22,30,0.27)', 'rgba(238,228,200,0.16)', 0.2);
   };
   mesa([[-52, 8.6], [-26, 8.6], [-24, 3.4], [-50, 3.4]], '#86a3b4', '#5c7a8c', [7.2, 5.6], 101);
   mesa([[20, 9.4], [48, 9.4], [46, 3.8], [22, 3.8]], '#86a3b4', '#5c7a8c', [8.0, 6.3], 202);
@@ -565,7 +594,8 @@ function sceneHighway(ctx, view) {
   ctx.closePath();
   ctx.fillStyle = gg;
   ctx.fill();
-  speckle(ctx, [[-7, 3.3], [7, 3.3], [17, -9], [-17, -9]], 34, 909, 'rgba(8,14,20,0.26)', 'rgba(200,190,160,0.08)');
+  facets(ctx, [[-7, 3.3], [7, 3.3], [17, -9], [-17, -9]], 912, 3, 2);
+  speckle(ctx, [[-7, 3.3], [7, 3.3], [17, -9], [-17, -9]], 40, 909, 'rgba(8,14,20,0.30)', 'rgba(200,190,160,0.10)', 0.2);
   for (const sy of [1.8, 0.2, -1.6, -3.4, -5.2]) {
     const hw3 = 7 + (3.3 - sy) * 0.81;
     line(ctx, [[-hw3, sy], [hw3, sy]], 'rgba(14,24,34,0.17)', 0.15);
@@ -590,7 +620,8 @@ function sceneHighway(ctx, view) {
       const sy = 2.4 - i * 1.15;
       line(ctx, [[innerX(sy) + side * 0.35, sy], [x1 - side * 0.6, sy]], `rgba(16,28,38,${0.26 - i * 0.014})`, 0.15);
     }
-    speckle(ctx, pts, 52, side < 0 ? 707 : 808, 'rgba(10,19,27,0.24)', 'rgba(226,214,182,0.12)');
+    facets(ctx, pts, (side < 0 ? 707 : 808) + 5, 4, 3);
+    speckle(ctx, pts, 64, side < 0 ? 707 : 808, 'rgba(10,19,27,0.30)', 'rgba(226,214,182,0.16)', 0.2);
     const seedB = side < 0 ? 1200 : 1500;
     for (let i = 0; i < 3; i++) {
       crack(ctx, side * (16 + i * 8.5 + hash(seedB + i) * 3), 2.3 - hash(seedB + i * 3) * 0.8, 2.6, seedB + i * 31, 'rgba(10,18,26,0.42)', 0.11, side);
@@ -1075,19 +1106,15 @@ function drawBody(view, body) {
     // deeper, elevated decks lighter) so they read as built decks of the
     // scene, not bright roads laid over it.
     poly(ctx, corners, body.y + body.h / 2 <= 0.25 ? 'rgba(5,9,16,0.42)' : 'rgba(5,9,16,0.26)');
-    // Architecture dressing: a lit top edge, a shaded base and panel seams
-    // on long slabs, so big level blocks read as built structures rather
-    // than single flat colour fields.
+    // Architecture dressing: a lit top edge and a shaded base, so big
+    // level blocks read as built structures rather than single flat
+    // colour fields.
     poly(ctx, rectAt(body, 0, body.h * 0.43, body.w, body.h * 0.14), 'rgba(255,255,255,0.13)');
     poly(ctx, rectAt(body, 0, -body.h * 0.43, body.w, body.h * 0.14), 'rgba(0,0,0,0.16)');
-    if (body.w > 7) {
-      for (const fy of [-0.18, 0.18]) {
-        line(ctx, [localPt(body, -body.w / 2, body.h * fy), localPt(body, body.w / 2, body.h * fy)], 'rgba(0,0,0,0.12)', 0.06);
-      }
-      for (let sx = -body.w / 2 + 5.5; sx < body.w / 2 - 1; sx += 5.5) {
-        line(ctx, [localPt(body, sx, -body.h / 2), localPt(body, sx, body.h / 2)], 'rgba(0,0,0,0.13)', 0.07);
-      }
-    }
+    // Stone speckle instead of the old panel seams + hairlines — those
+    // read as a tiled grid ("tekstur kotak-kotak", user 03:22). The
+    // deck is worn rock/concrete: grain, not tiles.
+    speckle(ctx, corners, Math.round(body.w * 1.7), 5000 + Math.round(body.x * 10) + Math.round(body.y * 100), 'rgba(0,0,0,0.20)', 'rgba(255,255,255,0.10)', 0.13);
     return;
   }
   const w = body.w, h = body.h;
